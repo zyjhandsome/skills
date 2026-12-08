@@ -55,7 +55,11 @@ function checkStructure() {
     .split(/\r?\n/)
     .filter((line) => /^[a-z][a-z0-9_-]*:/.test(line))
     .map((line) => line.slice(0, line.indexOf(":")));
-  assert.deepEqual(topLevelKeys, ["name", "description"], "frontmatter may contain only name and description");
+  assert.deepEqual(
+    topLevelKeys,
+    ["name", "description", "metadata"],
+    "frontmatter must contain name, description, and metadata"
+  );
 
   for (const name of REQUIRED_REFERENCES) {
     assert.ok(skill.includes(`references/${name}`), `SKILL.md does not route to ${name}`);

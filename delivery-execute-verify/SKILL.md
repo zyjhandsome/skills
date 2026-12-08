@@ -1,19 +1,15 @@
 ---
 name: delivery-execute-verify
-description: |
-  Use when implementing an approved task set or a user-approved scoped defect/debug
-  contract, or when verifying development work — e.g. “开始实施”, “按 tasks.md 执行”,
-  “按已批准范围修复缺陷”, “跑新鲜验证”, or “确认是否已完成”. Applies TDD,
-  SubAgent waves, fresh tests, and code review. Ends at verified handoff; does not
-  sync or archive OpenSpec changes — that belongs to the resolved OpenSpec
-  `archive_change` operation.
-
-  触发场景：
-  - 实现已批准任务集
-  - 修复范围缺陷或调试异常
-  - 新鲜验证（运行时测试 + 规格核对）通过后标记 verified
-
-  触发词：开始实施、新鲜验证、verified、按 tasks 执行、TDD 实施、execute-verify
+description: >-
+  Implement approved task sets or scoped defect/debug contracts with TDD and
+  verify completion with fresh runtime and spec evidence. Use for 开始实施,
+  按 tasks.md 执行, 按已批准范围修复缺陷, 新鲜验证, 确认是否已完成, or verified
+  handoff. Does not sync or archive OpenSpec changes (route archiving to the
+  resolved OpenSpec `archive_change` operation).
+metadata:
+  author: zyjhandsome
+  version: "1.6.0"
+  category: delivery
 ---
 
 # Delivery Execute Verify

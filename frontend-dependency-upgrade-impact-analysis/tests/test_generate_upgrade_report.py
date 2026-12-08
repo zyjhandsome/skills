@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime as dt
 import importlib.util
 import json
+import shutil
 import sys
 import tempfile
 import threading
@@ -27,6 +28,15 @@ assert RUNNER_SPEC.loader is not None
 RUNNER_SPEC.loader.exec_module(RUNNER)
 
 FIXTURE_ROOT = Path(__file__).resolve().parents[1] / "fixtures" / "synthetic-frontend"
+
+
+def materialize_synthetic_fixture(base_dir: Path) -> Path:
+    dst = base_dir / "synthetic-frontend"
+    shutil.copytree(FIXTURE_ROOT, dst)
+    pin_src = dst / "nvmrc.pin"
+    if pin_src.is_file() and not (dst / ".nvmrc").exists():
+        (dst / ".nvmrc").write_text(pin_src.read_text(encoding="utf-8"), encoding="utf-8")
+    return dst
 
 
 class UpgradeReportTests(unittest.TestCase):
@@ -952,9 +962,10 @@ packages:
 
     def test_synthetic_fixture_node_status_not_compatible_with_host_26(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
+            fixture_dir = materialize_synthetic_fixture(Path(raw))
             out = Path(raw) / "report"
             args = MODULE.parse_args([
-                str(FIXTURE_ROOT),
+                str(fixture_dir),
                 "--upgrade", "axios::1.7.9",
                 "--offline",
                 "--output-dir", str(out),
@@ -971,17 +982,18 @@ packages:
                 "runtime-switch-required", "runtime-missing", "manager-missing",
             })
             self.assertNotEqual(bundle.node_runtime.selected_project_node, "26.5.0")
-            pin = (FIXTURE_ROOT / ".nvmrc").read_text(encoding="utf-8")
+            pin = (fixture_dir / ".nvmrc").read_text(encoding="utf-8")
             self.assertEqual(pin.strip(), "20.18.0")
 
     def test_synthetic_fixture_dual_run_is_stable(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
             root = Path(raw)
+            fixture_dir = materialize_synthetic_fixture(root)
 
             def run_once(tag: str):
                 out = root / f"report-{tag}"
                 args = MODULE.parse_args([
-                    str(FIXTURE_ROOT), "--upgrade", "axios::1.7.9", "--offline",
+                    str(fixture_dir), "--upgrade", "axios::1.7.9", "--offline",
                     "--output-dir", str(out),
                 ])
                 with (

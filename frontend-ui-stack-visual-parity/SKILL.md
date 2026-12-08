@@ -1,19 +1,16 @@
 ---
 name: frontend-ui-stack-visual-parity
-description: >
-  Diagnose and fix visual/style regressions after a frontend UI-stack upgrade
-  (e.g. Vue3 + Element Plus + Tailwind, el-table/vxe-table mix) when behavior
-  mostly works but search bars, forms, and tables look wrong. Also use for
-  cross-repo A→B parity (baseline on Vue2 source A, candidate on Vue3 host B)
-  when aligning migrated pages to A. Use when the user mentions post-upgrade
-  style issues, Tailwind Preflight vs Element Plus, tw- prefix coexistence,
-  table/form theme drift, visual parity after Element UI→Plus / Vue2→Vue3
-  cutover, or 样式对齐 A. Phase A is evidence-only delimitation; Phase B may
-  edit CSS/config only after an explicit user go (candidate/host only when
-  cross-repo). Does not re-run Vue2→Vue3 path selection or install/upgrade
-  dependencies. Produces an independent report, capture manifest, and compact
-  summary; strict parity requires a traceable baseline and deterministic
-  capture context.
+description: >-
+  Diagnose and remediate in-repo CSS/style regressions after frontend UI-stack
+  upgrades (e.g. Vue 3 + Element Plus + Tailwind, el-table/vxe-table mix) or
+  cross-repo A→B page migrations when behavior works but forms, tables, or
+  search bars look wrong. Use for Tailwind Preflight vs Element Plus conflicts,
+  tw- prefix coexistence, theme drift, or 样式对齐 A. Not for dependency
+  upgrades, framework path selection, or black-box dual-URL acceptance.
+metadata:
+  author: zyjhandsome
+  version: "1.0.0"
+  category: parity-qa
 ---
 
 # Frontend UI Stack Visual Parity

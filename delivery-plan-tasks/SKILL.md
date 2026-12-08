@@ -1,19 +1,15 @@
 ---
 name: delivery-plan-tasks
-description: |
-  Use when an approved software requirement needs a technical design, executable
-  task breakdown, implementation-readiness review, or implementation gate —
-  e.g. “写技术方案”, “拆分实现任务”, “做实现就绪审查”, or “过实现闸门”, after
-  delivery-frame-spec approved Standard/High (or Debug-Medium/High) scope. Writes
-  design.md/tasks.md, vertical slices, and a validation matrix. Does not implement.
-  Hands off to delivery-execute-verify after explicit user go.
-
-  触发场景：
-  - 需求已批准需要技术设计
-  - 可执行任务拆解
-  - 实现就绪度评审
-
-  触发词：技术设计、任务拆解、实现闸门、就绪审查、plan-tasks、纵向切片
+description: >-
+  Produce technical designs (design.md), vertical-slice task breakdowns
+  (tasks.md), readiness reviews, and implementation gates for approved
+  Standard/High or Debug-Medium/High requirements after delivery-frame-spec.
+  Use for 技术设计, 写技术方案, 任务拆解, 纵向切片, 实现就绪审查, 实现闸门. Does not
+  implement code; hands off to delivery-execute-verify after explicit user go.
+metadata:
+  author: zyjhandsome
+  version: "1.6.0"
+  category: delivery
 ---
 
 # Delivery Plan Tasks

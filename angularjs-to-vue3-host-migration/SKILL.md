@@ -1,6 +1,15 @@
 ---
 name: angularjs-to-vue3-host-migration
-description: Use when assessing, designing, or verifying migration of AngularJS 1.x/jQuery/JSP/Thymeleaf mixed legacy pages or user behaviors into an existing Vue 3 host repository. Use for dual-repo source-to-host parity work, shell-page repair packets, or final domain verification. Not for greenfield Vue 3 creation unless no host repository exists.
+description: >-
+  Use when assessing, designing, or verifying migration of AngularJS
+  1.x/jQuery/JSP/Thymeleaf mixed legacy pages or user behaviors into an existing
+  Vue 3 host repository. Use for dual-repo source-to-host parity work,
+  shell-page repair packets, or final domain verification. Not for greenfield
+  Vue 3 creation unless no host repository exists.
+metadata:
+  author: zyjhandsome
+  version: "1.0.0"
+  category: migration
 ---
 
 # AngularJS To Vue 3 Host Migration

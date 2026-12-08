@@ -1,0 +1,4 @@
+interface:
+  display_name: "整理稿转单文件 HTML 讲义"
+  short_description: "将 content-structuring 整理稿确定性转换为护眼单文件 HTML 讲义"
+  default_prompt: "使用 $md2html-lecture 将已完成的整理文档转换或升级为带主题切换、目录与可折叠实录的单文件 HTML 阅读讲义。"

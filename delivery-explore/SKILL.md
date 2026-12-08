@@ -1,19 +1,14 @@
 ---
 name: delivery-explore
-description: |
-  Use when product direction is open, the user wants feature/idea suggestions,
-  opportunity/tradeoff maps, or codebase-grounded exploration before committing
-  to a change — e.g. “还想加啥/给建议/机会地图/what's missing”, “探索产品方向”,
-  “做机会或权衡地图”, or “基于代码看看还能做什么”. Evidence-first via Codebase
-  Memory MCP; does not implement or approve requirements. Hands off only to
-  delivery-frame-spec — never to plan or execute.
-
-  触发场景：
-  - 产品方向未定需要功能建议
-  - 需要权衡分析或 tradeoff 地图
-  - 基于代码库证据探索（不实现）
-
-  触发词：交付探索、机会地图、方向选型、权衡地图、还想加啥、explore-direction
+description: >-
+  Explore open product directions, feature ideas, and opportunity or tradeoff
+  maps grounded in codebase evidence before committing to a change. Use for
+  交付探索, 方向选型, 机会地图, 权衡地图, “还想加啥 / what's missing”, or “基于代码看看还能做什么”.
+  Does not approve specs or implement code; hands off only to delivery-frame-spec.
+metadata:
+  author: zyjhandsome
+  version: "1.6.0"
+  category: delivery
 ---
 
 # Delivery Explore

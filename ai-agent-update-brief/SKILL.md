@@ -1,11 +1,15 @@
 ---
 name: ai-agent-update-brief
-description: >
+description: >-
   Creates a standalone HTML update brief for AI coding agents, agentic IDEs,
   and CLI tools. Use when the user invokes /ai-agent-update-brief or explicitly
   asks for an AI-agent / coding-tool changelog brief, release-notes digest, or
   weekly update report.
 disable-model-invocation: true
+metadata:
+  author: zyjhandsome
+  version: "1.0.0"
+  category: content-publishing
 ---
 
 # AI Agent Update Brief

@@ -1,12 +1,15 @@
 ---
 name: md2html-lecture
 description: >-
-  Use when converting a finished content-structuring note (usually
-  "_整理文档.md") into a single-file lecture HTML — 讲义, 整理稿转 HTML,
-  护眼阅读页 — or upgrading existing lecture HTML after the template or
-  converter changed. Not for arbitrary Markdown, WeChat Official Account
-  HTML (md2wechat), trend briefs (last30days), or AI-tool update briefs
-  (ai-agent-update-brief).
+  Convert a finished content-structuring note (*_整理文档.md) into a single-file
+  lecture HTML, or upgrade existing lecture HTML after template/converter
+  changes. Use for 讲义, 整理稿转 HTML, or 护眼阅读页. Not for arbitrary Markdown,
+  WeChat Official Account HTML (md2wechat), trend briefs (last30days), or
+  AI-tool update briefs (ai-agent-update-brief).
+metadata:
+  author: zyjhandsome
+  version: "1.0.0"
+  category: content-publishing
 ---
 
 # md2html-lecture

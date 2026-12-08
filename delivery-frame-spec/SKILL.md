@@ -1,19 +1,15 @@
 ---
 name: delivery-frame-spec
-description: |
-  Use when starting, resuming, investigating, or reframing a software development
-  request before implementation readiness is established — e.g. “请处理这个开发需求”,
-  “给需求定框”, “明确需求边界”, “判断 Quick/Standard/High”, add/change a feature,
-  clarify scope, route Quick/Standard/High/Debug, or recover an OpenSpec change.
-  Default entry when the change intent is clear. Hands off to delivery-plan-tasks
-  or delivery-execute-verify (or delivery-explore if direction is still open).
-
-  触发场景：
-  - 开始/恢复/重构开发请求
-  - 明确需求边界
-  - 判断 Quick/Standard/High/Debug 路由
-
-  触发词：定框、需求边界、规格闸门、Quick/Standard/High、frame-spec、立项
+description: >-
+  Frame, clarify, and gate software development requests before implementation
+  readiness is established (default entry when change intent is clear). Use when
+  starting, resuming, or reframing a change, clarifying scope, routing
+  Quick/Standard/High/Debug, recovering an OpenSpec change, or for 立项, 定框,
+  需求边界, 规格闸门. Hands off to delivery-plan-tasks or delivery-execute-verify.
+metadata:
+  author: zyjhandsome
+  version: "1.6.0"
+  category: delivery
 ---
 
 # Delivery Frame Spec

@@ -1,14 +1,15 @@
 ---
 name: vue2-pages-to-vue3-host-migration
-description: >
-  Use when a Vue 2 page or independently switchable user behavior must be
-  natively hosted in an existing Vue 3 repository, especially when the host
-  currently embeds the source through an iframe or micro-frontend boundary. Use
-  when the caller needs revision-bound evidence for behavior, visual appearance,
-  permissions, data semantics, runtime compatibility, or rollback of that
-  cross-repository host-port. Do not use for in-place Vue 2→3 workspace upgrades,
-  path/axes decision packets, or open-ended product exploration — those belong
-  to vue2-to-vue3-upgrade-impact-analysis.
+description: >-
+  Assess, design, or verify migrating a Vue 2 page or switchable user behavior
+  into an existing Vue 3 host repository. Use when exiting iframe or
+  micro-frontend boundaries or producing revision-bound behavior, visual,
+  permission, runtime, and rollback evidence. Not for in-place Vue 2→3 workspace
+  upgrades or path/axes decision packets (use vue2-to-vue3-upgrade-impact-analysis).
+metadata:
+  author: zyjhandsome
+  version: "1.0.0"
+  category: migration
 ---
 
 # Vue 2 Pages To Vue 3 Host Migration

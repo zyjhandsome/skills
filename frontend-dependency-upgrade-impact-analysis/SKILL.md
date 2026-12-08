@@ -1,14 +1,15 @@
 ---
 name: frontend-dependency-upgrade-impact-analysis
-description: >
-  Analyze, never implement, a frontend dependency upgrade, removal, replacement,
-  compliance concern, or A→B migration-demand-diff (packages a source closure needs
-  versus the host lock). Use when asked to assess an exact package upgrade, decide
-  what to do about an unmaintained or vulnerable package, compare that closure with
-  the host lock, or check whether project Node can run the upgrade commands. Writes
-  a Markdown decision report plus optional structured JSON in Simplified Chinese.
-  Do not use for whole-framework Vue 2 to 3 architecture analysis, page-level
-  migration execution, or post-upgrade CSS regression debugging.
+description: >-
+  Analyze, never implement, frontend dependency upgrades, removals, replacements,
+  compliance risks, or cross-repo A→B migration-demand-diff, writing a
+  Markdown decision report plus optional structured JSON. Use for exact package
+  upgrades, vulnerable/unmaintained packages, closure-vs-host-lock diffs, or Node
+  runtime checks. Not for Vue 2→3 framework architecture, page-level migration, or post-upgrade CSS debugging.
+metadata:
+  author: zyjhandsome
+  version: "1.0.0"
+  category: upgrade-analysis
 ---
 
 # Frontend Dependency Upgrade Impact Analysis

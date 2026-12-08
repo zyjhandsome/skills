@@ -8,4 +8,4 @@
 node delivery-frame-spec/tests/run_all.mjs
 ```
 
-勿把本目录文件当作 `delivery-family/1.4` 的行为验收标准。尤其是涉及「能力降级 / `evidence_mode: degraded` / Superpowers 硬停机」的旧期望，已被 1.2–1.4 契约取代（见 `family-contract.md`）。
+勿把本目录文件当作 `delivery-family/1.6` 的行为验收标准。尤其是涉及「能力降级 / `evidence_mode: degraded` / Superpowers 硬停机」的旧期望，已被 1.2–1.6 契约取代（见 `family-contract.md`）。

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Frontend Parity Check"
+  short_description: "Compare two live URLs for functional and visual parity"
+  default_prompt: "使用 $frontend-parity-check 黑盒比对 baseline 与 candidate 两个可访问 URL 的功能与六层视觉一致性，不修改任何业务代码。"

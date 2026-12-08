@@ -1,10 +1,14 @@
 ---
 name: github-repo-usage-article
 description: >-
-  Use when 用户要把某个 GitHub 仓库写成中文「使用示例 / 上手指南 / 实操文章 / 教程」,
-  或说「按房屋风格 / 按我的风格写一篇仓库使用示例」,
-  或要复审、按最新 README / release 更新已有使用示例文。
+  Write or refresh in-depth Chinese GitHub repository usage guides and hands-on
+  tutorials (房屋风格). Use when 用户要把某个 GitHub 仓库写成中文「使用示例 / 上手指南 /
+  实操文章 / 教程」, 或要按最新 README / release 复审更新已有使用示例文。
 disable-model-invocation: true
+metadata:
+  author: zyjhandsome
+  version: "1.0.0"
+  category: content-publishing
 ---
 
 # GitHub 仓库使用示例文章(房屋风格)

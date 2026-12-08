@@ -1,14 +1,13 @@
 ---
 name: vue2-to-vue3-upgrade-impact-analysis
-description: >
-  Analyze, never implement, a Vue 2.x to Vue 3.x framework upgrade for one
-  frontend workspace, a multi-repo inventory, or an A→B path/axes decision.
-  Use when assessing Vue2→Vue3 impact, @vue/compat vs direct Vue3, Vue
-  CLI/Webpack→Vite, Router 4, Vuex/Pinia, Element UI→Plus, or blocking plugins.
-  Also use when auditing what a previous Vue3 migration left behind.
-  Do not use when one page is already chosen for native hosting and the caller
-  needs revision-bound behavior, visual, permission, or rollback evidence —
-  that belongs to vue2-pages-to-vue3-host-migration.
+description: >-
+  Analyze, never implement, Vue 2.x to Vue 3.x framework upgrades for a single workspace, multi-repo inventory, or cross-repo A→B path decision.
+  Use when assessing Vue2→Vue3 impact, @vue/compat vs direct upgrade, Webpack→Vite, Router 4, Vuex→Pinia, Element UI→Plus, blocking plugins, or residual Vue2 debt.
+  Not for single-page native host porting with visual/rollback evidence (use vue2-pages-to-vue3-host-migration).
+metadata:
+  author: zyjhandsome
+  version: "1.0.0"
+  category: upgrade-analysis
 ---
 
 # Vue 2 → Vue 3 Upgrade Impact Analysis

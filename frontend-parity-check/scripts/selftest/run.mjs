@@ -5,12 +5,14 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
+import os from 'node:os';
 import { readJson } from '../lib/pw.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const config = path.join(here, 'config.json');
-const outDir = path.join(here, 'parity-run');
-fs.rmSync(outDir, { recursive: true, force: true });
+const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'frontend-parity-selftest-'));
+const config = path.join(workDir, 'config.json');
+fs.copyFileSync(path.join(here, 'config.json'), config);
+const outDir = path.join(workDir, 'parity-run');
 
 // The fixture must live in its own process: spawnSync below blocks this event loop.
 const fixture = spawn(process.execPath, [path.join(here, 'fixture.mjs')], { stdio: 'inherit' });
@@ -233,6 +235,11 @@ console.log(`\nverdict=${summary.verdict} counts=${JSON.stringify(summary.counts
 if (summary.verdict !== 'inconclusive' || summary.parityVerdict !== 'fail' || summary.evidenceStatus !== 'partial') {
   console.log('FAIL  invalid states should yield inconclusive + partial evidence, while valid evidence still fails parity');
   failed++;
+}
+if (!failed) {
+  fs.rmSync(workDir, { recursive: true, force: true });
+} else {
+  console.error(`Preserved selftest artifacts at: ${workDir}`);
 }
 console.log(failed ? `\n${failed} check(s) failed` : '\nself-test OK');
 process.exit(failed ? 1 : 0);

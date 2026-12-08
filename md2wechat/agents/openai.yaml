@@ -1,0 +1,4 @@
+interface:
+  display_name: "整理稿转微信公众号图文与封面"
+  short_description: "将整理文档转换为可直接粘贴的微信公众号内联 HTML 与 2.35:1 封面图"
+  default_prompt: "使用 $md2wechat 完成微信运营规范门禁、内容覆盖审计、可粘贴内联 HTML 与 2.35:1 封面生成，并通过 bundle 校验。"

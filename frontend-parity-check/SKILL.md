@@ -1,14 +1,16 @@
 ---
 name: frontend-parity-check
-description: >
-  Use when the user supplies two live URLs (pre-upgrade baseline and
-  post-upgrade candidate) and asks whether 功能和样式一致 / 回归 /
-  对比新旧页面 / 重构验收 / 迁移验收, or wants visual + functional
-  regression after a refactor, framework migration, UI-kit swap, or
-  design-system upgrade. Not for in-repo CSS root-cause diagnosis
-  without two runnable URLs (use frontend-ui-stack-visual-parity),
-  and not for accessibility, real-device, Canvas/WebGL content, or
-  drag-and-drop upload checks.
+description: >-
+  Compare two live URLs (pre-upgrade baseline vs post-upgrade candidate) for
+  black-box functional and visual parity. Use for 功能和样式一致, 回归对比,
+  对比新旧页面, 重构验收, or 迁移验收 after refactors, framework migrations, or
+  UI-kit swaps. Not for in-repo CSS root-cause diagnosis without two runnable
+  URLs (use frontend-ui-stack-visual-parity), accessibility, Canvas/WebGL, or
+  real-device checks.
+metadata:
+  author: zyjhandsome
+  version: "1.0.0"
+  category: parity-qa
 ---
 
 # Frontend Parity Check

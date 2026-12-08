@@ -1,17 +1,17 @@
 ---
 name: content-structuring
 description: >-
-  Use when turning podcasts (YouTube, Bilibili, Xiaoyuzhou, Apple Podcasts),
-  transcripts (.srt/.vtt/.txt), tech Keynotes/lectures, live-coding or tutorial
-  videos, X threads/Articles, Substack/Medium/WeChat/blog longform, panel Q&A,
-  or multi-source dumps into a Chinese Markdown deep article that replaces the
-  source (对谈三层、争辩型访谈、声口模式、实操演示 or multi-source merge). Not for
-  trend briefs (last30days), GitHub repo tutorials (github-repo-usage-article),
-  AI-tool changelog HTML briefs (ai-agent-update-brief), standalone visual
-  explainers/decks (visual-explainer / slides), or downstream MD→HTML/WeChat
-  conversion (md2html-lecture / md2wechat).
+  Use when turning podcasts (YouTube, Bilibili, Xiaoyuzhou), transcripts
+  (.srt/.vtt/.txt), keynotes/lectures, tutorial videos, X threads, blog articles,
+  or multi-source dumps into a source-replacing Chinese Markdown deep article
+  (对谈三层, 争辩型访谈, 声口模式, 实操演示). Not for trend briefs (last30days), GitHub
+  repo tutorials (github-repo-usage-article), AI changelog briefs
+  (ai-agent-update-brief), visual decks, or HTML/WeChat export
+  (md2html-lecture / md2wechat).
 metadata:
+  author: zyjhandsome
   version: "5.53"
+  category: content-publishing
 ---
 
 # 内容结构化整理（Content Structuring）
@@ -57,4 +57,4 @@ metadata:
 ## 交付与机检闭环
 
 - **输出路径与命名**：新稿写入 `output/{发布日YYYYMMDD} {内容标题}_整理文档.md`。文件名保留发布日前缀。正文 H1 与文件名里的内容标题是同一句，不含这个日期，也不再另加短标题。存量稿不回溯改名或改 H1。原标题含 `|` 在元数据表写 `\|`。细则见 `templates.md`。若同目录已有下游 `md2html-lecture` 或 `md2wechat` 产物，改名或改内容后须触发对应下游技能同茎重建（见 `templates.md`）。
-- **强制验收**：成稿后必跑 `python -B scripts/selfcheck.py {稿}`（修订存量稿前先另存备份，跑 `python -B scripts/selfcheck.py {新稿} --before {备份稿}`）。将机检输出的 `正文中文叙事 / 纯净排版 / 可读性机检 / 判断行证据 / 括注完整`（及修订时的 `修订完整性`）原样贴入文末 `## 自检报告`；逐项完成 4c-2/过译复核、4c-3 实录扫描、原文图清点、声纹与遮名检验、3 处互不重叠「信息覆盖抽样」。**未跑机检或判断行缺证据严禁标 `✅`**（脚本非零退出时必须修复后重跑）。技能维护说明与变更记录见 `CHANGELOG.md`。
+- **强制验收**：成稿后必跑 `python -B scripts/selfcheck.py {稿}`（修订存量稿前先另存备份，跑 `python -B scripts/selfcheck.py {新稿} --before {备份稿}`）。将机检输出的 `正文中文叙事 / 纯净排版 / 可读性机检 / 判断行证据 / 括注完整`（及修订时的 `修订完整性`）原样贴入文末 `## 自检报告`；逐项完成 4c-2/过译复核、4c-3 实录扫描、原文图清点、声纹与遮名检验、3 处互不重叠「信息覆盖抽样」。**未跑机检或判断行缺证据严禁标 `✅`**（脚本非零退出时必须修复后重跑）。

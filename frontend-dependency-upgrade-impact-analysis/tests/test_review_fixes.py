@@ -607,10 +607,10 @@ class MigrationDemandDiffFixTests(unittest.TestCase):
 class DocumentContractTests(unittest.TestCase):
     def test_description_stays_within_the_skill_limit_and_names_non_goals(self) -> None:
         text = (ROOT / "SKILL.md").read_text(encoding="utf-8")
-        description = re.search(r"description: >\n(.*?)---", text, re.S)
+        description = re.search(r"description:\s*>-?\n(.*?)(?:\n[a-z][a-z0-9_-]*:|\n---)", text, re.S)
         self.assertIsNotNone(description)
         body = " ".join(line.strip() for line in description.group(1).splitlines()).strip()
-        self.assertLessEqual(len(body), 1024)
+        self.assertLessEqual(len(body), 500)
         self.assertIn("post-upgrade CSS", body)
         self.assertIn("page-level migration", body)
 

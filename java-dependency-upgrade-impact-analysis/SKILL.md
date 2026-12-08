@@ -1,12 +1,10 @@
 ---
 name: java-dependency-upgrade-impact-analysis
-description: >
-  Analyze, never implement, a Java/Maven/Gradle dependency upgrade, downgrade,
-  BOM conflict, or whole-repo upgrade inventory. Use when asked to assess exact
-  GAV from→to upgrades, Spring Boot–managed jars (Netty, Jackson, Lucene, Eureka),
-  commons-lang migrations, CVE-driven version moves, unused-jar removal, transitive
-  exclusion/force-align, or component replacement. Assess a same-generation Boot BOM bump here for named dependencies, e.g. Jackson in Boot 4.0→4.1.
-  Route application-wide Boot 3.x→4.x or 4.x minor/patch upgrades (including assessments) to spring-boot-4-upgrade. Boot 2.x to 3.x is outside both skills.
+description: "Analyze, never implement, Java Maven/Gradle dependency upgrades, downgrades, BOM conflicts, CVE bumps, unused-jar removal, or repo-wide inventories (including a same-generation Boot BOM bump for named jars). Route app-wide Boot 3.x→4.x or 4.x upgrades to spring-boot-4-upgrade; Boot 2.x to 3.x is outside both skills."
+metadata:
+  author: zyjhandsome
+  version: "1.0.0"
+  category: upgrade-analysis
 ---
 
 # Java Dependency Upgrade Impact Analysis

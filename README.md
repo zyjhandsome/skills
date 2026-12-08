@@ -220,7 +220,7 @@ candidate：<升级后 URL>
 
 | 技能 | 说明 |
 |------|------|
-| [content-structuring](./content-structuring/SKILL.md) | 内容结构化整理（源材料→中文深度整理稿；v5.35） |
+| [content-structuring](./content-structuring/SKILL.md) | 内容结构化整理（源材料→中文深度整理稿；v5.53） |
 | [ai-agent-update-brief](./ai-agent-update-brief/SKILL.md) | AI 编码 Agent / IDE / CLI 工具更新简报生成 |
 | [github-repo-usage-article](./github-repo-usage-article/SKILL.md) | GitHub 仓库「使用示例」深度文章（房屋风格） |
 | [md2html-lecture](./md2html-lecture/SKILL.md) | 将 content-structuring 的整理稿转换成单文件 HTML 阅读页 |
@@ -349,6 +349,15 @@ vue2-to-vue3-upgrade-impact-analysis/
 ├── templates/            # 决策包 / 决策记录中文模板
 └── tests/
 
+spring-boot-4-upgrade/
+├── SKILL.md              # 技能加载器（3.x→4.x 分阶段路线、状态闸门、批量推进）
+├── agents/
+│   └── openai.yaml
+├── assets/               # 迁移报告、证据契约与批量清单模板
+├── references/           # 盘点评估、OpenRewrite、兼容性、安全与验收契约
+├── scripts/              # check_contract.py 证据契约校验
+└── tests/
+
 vue2-pages-to-vue3-host-migration/
 ├── SKILL.md              # 技能加载器（模式、闭包、授权、视觉/runtime 闸门）
 ├── agents/
@@ -377,23 +386,28 @@ frontend-ui-stack-visual-parity/
 
 frontend-parity-check/
 ├── SKILL.md              # 技能加载器（双 URL、六层判定、Playwright 授权）
+├── agents/
+│   └── openai.yaml
 ├── references/           # 提问模板、配置字段、判定阶梯、安装与登录
 ├── scripts/              # preflight / prepare-auth / capture / compare / export-storage-state + 内置自检
 └── templates/            # parity-config.json、parity-config-hosted-iframe.json
 
 content-structuring/
-├── SKILL.md              # 加载器（v5.28）
+├── SKILL.md              # 加载器（v5.53）
+├── agents/
+│   └── openai.yaml
 ├── fixtures/             # 迷你金样（闸门回归）
-├── references/
-│   ├── spec.md           # 单一事实来源
-│   └── over-translation-guard.md  # Skill/Creator 等过译护栏
+├── references/           # spec / editorial-standards / language-and-gates / templates / interview-structures / over-translation-guard / lexicon
 └── scripts/
+    ├── selfcheck.py          # 一键机检闭环（4c–4f / 判断行 / 括注）
     ├── normalize_spacing.py  # 4d
     ├── check_4c.py           # 4c 裸词辅助
-    └── tests/test_gates.py
+    └── tests/
 
 ai-agent-update-brief/
 ├── SKILL.md
+├── agents/
+│   └── openai.yaml
 ├── references/
 │   ├── sources.md             # 官方来源索引（失效须同轮回填）
 │   ├── html-theme.md          # 亮/暗主题 token 与脚本契约
@@ -405,6 +419,8 @@ ai-agent-update-brief/
 
 github-repo-usage-article/
 ├── SKILL.md              # 技能加载器（工作流、六件套、机械闸门、复审模式）
+├── agents/
+│   └── openai.yaml
 ├── TEMPLATE.md           # 带注释的文章骨架模板
 ├── EXAMPLE.md            # 黄金范例（现行规则成稿，Codebase Memory MCP）
 └── scripts/
@@ -415,6 +431,8 @@ github-repo-usage-article/
 
 md2wechat/
 ├── SKILL.md
+├── agents/
+│   └── openai.yaml
 ├── examples.md
 ├── references/
 │   ├── wechat-operation-policy.md
@@ -430,6 +448,8 @@ md2wechat/
 
 md2html-lecture/
 ├── SKILL.md              # 技能加载器（工作流、边界、验收）
+├── agents/
+│   └── openai.yaml
 ├── references/           # 结构映射、升级与告警、验收、模板设计决策
 ├── assets/
 │   └── template.html     # 单文件 HTML 模板（护眼/阅读/深色、CSS/JS + 占位符）
@@ -448,3 +468,5 @@ show-me/
 ```
 
 安装：将需要的技能目录复制到项目的 `.cursor/skills/` 或 `~/.cursor/skills/` 即可。
+
+Frontmatter 与剧本契约自检：`node docs/tests/run_all.mjs`（单独校验技能元数据：`node docs/tests/test_skills_frontmatter.mjs`）。

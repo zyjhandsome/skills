@@ -1,0 +1,4 @@
+interface:
+  display_name: "内容结构化整理"
+  short_description: "将播客、访谈、演讲与多源材料重构为可替代原片的中文深度整理稿"
+  default_prompt: "使用 $content-structuring 将给定音视频字幕、访谈或原文重构为高保真中文深度整理文档，并执行 selfcheck 机检闭环。"

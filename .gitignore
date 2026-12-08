@@ -12,3 +12,5 @@ htmlcov/
 *.temp
 .DS_Store
 Thumbs.db
+parity-run/
+.validate-out.txt

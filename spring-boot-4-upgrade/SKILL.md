@@ -1,6 +1,15 @@
 ---
 name: spring-boot-4-upgrade
-description: Use when assessing or migrating an existing Spring Boot 3.x repository to a Spring Boot 4.x GA, or moving an existing 4.x repository to a later 4.x minor/patch, or when asked for Spring Boot 4 升级、迁移、批量存量仓库改造或该迁移的评估. Not for new applications, Boot 2.x, pure Spring Framework projects, or unrelated Java dependency updates.
+description: >-
+  Use when assessing or migrating an existing Spring Boot 3.x repository to a
+  Spring Boot 4.x GA, or moving an existing 4.x repository to a later 4.x
+  minor/patch, or when asked for Spring Boot 4 升级、迁移、批量存量仓库改造或该迁移的评估.
+  Not for new applications, Boot 2.x, pure Spring Framework projects, or
+  unrelated Java dependency updates.
+metadata:
+  author: zyjhandsome
+  version: "1.0.0"
+  category: migration
 ---
 
 # Spring Boot 4 存量仓库升级

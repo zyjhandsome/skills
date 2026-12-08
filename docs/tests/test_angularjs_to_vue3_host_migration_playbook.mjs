@@ -125,7 +125,7 @@ assert.ok(fence(wave4r).includes("design-scope 是 new-landing"), "4R must rejec
 assert.ok(fence(wave6).includes("不要调用 angularjs-to-vue3-host-migration"), "Wave 6 must not load the domain skill");
 assert.ok(fence(wave6).includes("lint 基线"), "Wave 6 must explain lint baseline fallback");
 assert.ok(fence(wave6).includes("dev proxy") && fence(wave6).includes("public/"), "Wave 6 must check proxy/public conflicts");
-assert.ok(fence(wave7).includes("Delivery verified_with_residuals"), "Wave 7 must reject residual verification as complete");
+assert.ok(fence(wave7).includes("Delivery overall_status=in_progress"), "Wave 7 must reject residual verification as complete");
 
 assert.ok(playbook.includes("附录"), "playbook must point project-specific traps to an appendix");
 assert.ok(!playbook.includes("top_bar.do"), "hiapm-specific URLs must not stay in the generic paste block");

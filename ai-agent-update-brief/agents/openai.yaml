@@ -1,0 +1,4 @@
+interface:
+  display_name: "AI Agent Update Brief"
+  short_description: "生成 AI 编码智能体、IDE 与 CLI 工具的独立 HTML 更新简报"
+  default_prompt: "使用 $ai-agent-update-brief 调研官方发布说明与文档更新，生成带严格校验闸门的独立 HTML 工具更新简报。"

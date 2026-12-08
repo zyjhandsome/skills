@@ -1,17 +1,15 @@
 ---
 name: md2wechat
 description: >-
-  Turn 整理文档 Markdown into a WeChat Official Account article: paste-ready
-  inline HTML and a 2.35:1 cover. Default editorial keeps the source H1,
-  reader-facing H2s, and each section's claims; WeChat work is inside the
-  section (flatten 三层, drop metadata noise, make it listenable). Use when
-  整理文档 / lecture notes / interviews need 微信公众号排版 or 播报优化, or when a
-  prior 公众号 was deleted for 运营规范. Editorial may use short paragraphs;
-  it must still keep each section's distinct turns — metaphor stacks, the
-  question and its answer, who changed a verb, and which speaker owns a
-  number. Do not treat the old length band as a cap. Do not rewrite titles
-  unless the user asks 改写标题 or policy requires it. Do not route
-  from-scratch writing here.
+  Convert finished content-structuring Markdown (*_整理文档.md), lecture notes,
+  or interviews into paste-ready WeChat Official Account inline HTML plus a
+  2.35:1 cover image. Use for 微信公众号排版, 整理稿转公众号, 播报优化, or
+  re-editing articles deleted for 公众号运营规范. Not for from-scratch writing
+  or standalone lecture HTML (use md2html-lecture).
+metadata:
+  author: zyjhandsome
+  version: "1.0.0"
+  category: content-publishing
 ---
 
 # md2wechat

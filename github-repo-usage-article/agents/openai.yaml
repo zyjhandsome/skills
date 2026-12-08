@@ -1,0 +1,4 @@
+interface:
+  display_name: "GitHub 仓库使用示例文章"
+  short_description: "把开源 GitHub 仓库写成可独立阅读并照做的中文深度实操教程"
+  default_prompt: "使用 $github-repo-usage-article 基于官方一手资料编写或复审房屋风格的中文 GitHub 仓库使用示例长文，并通过 validate.py 机械闸门。"
