@@ -1359,6 +1359,9 @@ def _self_test() -> None:
     )
     assert piped_meta["原标题"] == "Nobel Economist: How to Stay Valuable | Daron Acemoglu", piped_meta
     assert "原文：Nobel Economist: How to Stay Valuable | Daron Acemoglu" in source_footer(piped_meta)
+    assert default_out_path(Path("刘润×吴军_整理文档.md")).name == (
+        "刘润×吴军_整理文档_公众号文章.html"
+    )
     assert default_out_path(Path("20260803 刘润×吴军_整理文档.md")).name == (
         "20260803 刘润×吴军_整理文档_公众号文章.html"
     )

@@ -80,7 +80,7 @@ Do not put the audit inside the pasted WeChat article, and do not leave it next 
 
 ### Promise closure
 
-- The title is the source H1 unless policy or an explicit 改写标题 request changed it. The conclusion answers that same promise.
+- The title is the source H1 unless policy or an explicit 改写标题 request changed it. That H1 is the filename's content title after the publish-date prefix; the filename keeps the date. The conclusion answers that same promise.
 - Every explicit question in the opening or body receives an explicit answer.
 - A heading that promises a number, such as “两件事”, delivers both items with comparable clarity.
 

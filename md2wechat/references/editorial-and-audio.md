@@ -81,7 +81,7 @@ If the knowledge base already extracted a section as its own note, that judgment
 
 ### 5. Shareability
 
-- The title is the source H1. Do not rewrite it for shareability unless the user asked to 改写标题.
+- The title is the source H1: the filename's content title after the `YYYYMMDD` prefix, so the title does not repeat that date. The filename keeps the date. Do not rewrite the title for shareability unless the user asked to 改写标题.
 - The opening should tell readers why the issue matters now without clickbait.
 - Include one or two short, source-faithful lines that can stand alone as share cards.
 - The ending should give a decision rule readers can reuse.
@@ -97,7 +97,7 @@ If the knowledge base already extracted a section as its own note, that judgment
 - Inline styles only inside the copied article.
 - Editorial body normally contains no native tables.
 - Visual hierarchy must survive loss of class names and page-level CSS.
-- Cover text is centered on the 2.35:1 crop with no white plate: title on top, speakers below. Title must match the article H1 and the PNG tEXt written by `overlay_cover_text.py`. Cover filename follows the source file, not the H1.
+- Cover text is centered on the 2.35:1 crop with no white plate: title on top, speakers below. The title is the article H1, the content title after the filename's `YYYYMMDD` prefix. `overlay_cover_text.py` writes that sentence into the PNG tEXt. The cover filename follows the source stem, keeps the date, and only adds `_公众号封面`.
 
 ## Suggested editorial draft shape
 

@@ -2,20 +2,21 @@
 
 ## Naming
 
-Source:
+The source filename keeps its publish-date prefix. The article H1 is the content title after that prefix:
 
 ```
-20260730 YC Startup School_Alexandr Wang谈内部罗盘与前沿实验室重建_整理文档.md
+20260730 YC Startup School：Alexandr Wang 谈内部罗盘与前沿实验室重建_整理文档.md
+# YC Startup School：Alexandr Wang 谈内部罗盘与前沿实验室重建
 ```
 
-Deliverables (same filename, suffix only):
+Deliverables (same filename, suffix only; the date stays in the filename):
 
 ```
-20260730 YC Startup School_Alexandr Wang谈内部罗盘与前沿实验室重建_整理文档_公众号文章.html
-20260730 YC Startup School_Alexandr Wang谈内部罗盘与前沿实验室重建_整理文档_公众号封面.png
+20260730 YC Startup School：Alexandr Wang 谈内部罗盘与前沿实验室重建_整理文档_公众号文章.html
+20260730 YC Startup School：Alexandr Wang 谈内部罗盘与前沿实验室重建_整理文档_公众号封面.png
 ```
 
-Cover **text** is centered on the image: H1 on top, speakers underneath, no white plate. Cover **filename** follows the source file.
+Cover **text** is that same H1, centered on the image, speakers underneath, no white plate. Do not invent a shorter title and do not paint the date onto the cover. Cover **filename** follows the source file, including the date.
 
 Do not leave 成稿、审计、完整版 HTML，or `*_公众号封面_2.35x1.png` in the source directory.
 

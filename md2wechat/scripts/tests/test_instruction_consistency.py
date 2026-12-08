@@ -51,6 +51,23 @@ class InstructionConsistencyTests(unittest.TestCase):
         self.assertIn("| mark | `#F0D5C4` |", constraints)
         self.assertIn("margin:0 0 20px", constraints)
 
+    def test_title_matches_filename_content_without_a_date(self):
+        skill = _text("SKILL.md")
+        examples = _text("examples.md")
+        editorial = _text("references/editorial-and-audio.md")
+        integrity = _text("references/content-integrity.md")
+        self.assertIn("文件名保留发布日前缀", skill)
+        self.assertIn("也不要把 `YYYYMMDD` 抄进标题", skill)
+        self.assertIn("保留源稿的发布日前缀", skill)
+        self.assertIn(
+            "20260730 YC Startup School：Alexandr Wang 谈内部罗盘与前沿实验室重建_整理文档.md",
+            examples,
+        )
+        self.assertIn("# YC Startup School：Alexandr Wang 谈内部罗盘与前沿实验室重建", examples)
+        self.assertIn("filename keeps the date", editorial)
+        self.assertIn("does not repeat that date", editorial)
+        self.assertIn("filename keeps the date", integrity)
+
     def test_cover_prompt_uses_the_seventy_percent_field(self):
         skill = _text("SKILL.md")
         examples = _text("examples.md")
