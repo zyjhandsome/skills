@@ -8,7 +8,7 @@ description: >-
   Vue 3 creation unless no host repository exists.
 metadata:
   author: zyjhandsome
-  version: "1.0.0"
+  version: "1.0.1"
   category: migration
 ---
 
@@ -49,7 +49,7 @@ If only one repo is available, perform source-only assessment and state that hos
 
 1. Confirm mode, source repo A, host repo B, and optional migration unit.
 2. Prefer Codebase Memory when available: index both repos, use graph search/trace/snippets for code discovery, then fall back to `rg` for templates, literals, configs, and vendor-excluded scans.
-3. Load `references/hosted-vue3-migration-method.md` before any hosted migration assessment or design.
+3. Load `references/hosted-vue3-migration-method.md` selectively by mode using its top **Stage Load Map** (always read shared core + the active `assess` / `design` / `verify` sections; skip unrelated downstream mode gates).
 4. Load supporting analysis references only when their evidence shape appears:
    - Load `references/angularjs-construct-mapping.md` when the selected unit has AngularJS controllers, directives, components, or filters.
    - Load `references/jquery-vue3-business-logic-analysis.md` when the selected unit has jQuery entry functions, handlers, DOM mutation, or plugins.
@@ -98,20 +98,7 @@ python -B "<skill-dir>/scripts/generate_migration_plan.py" verify --unit "<unit>
 
 ## Scan Commands
 
-Use Codebase Memory first. Run these from the repository root (working directory = `<source>` or `<host>`, path `.`) so root-only excludes anchor correctly. Patterns are single-quoted so PowerShell and bash both pass `$` through. A whitelist glob must come before `<EXCL>`. Use these `rg` commands only as fallback or for non-code/template evidence:
-
-```text
-EXCL = -g '!**/{node_modules,bower_components,dist,build,target,coverage,vendor,vendors,lib,libs,locale,locales,test,tests,e2e-tests}/**' -g '!/{reports,evidence,openspec,docs,doc}/**' -g '!**/*.min.*' -g '!**/*.{spec,test,e2e}.*'
-
-rg -n <EXCL> 'ng-(app|controller|repeat|model|src|click|change|if|show|hide|include|bind-html)|ui-(view|sref)|angular\.module|\.(controller|component|directive|service|factory|filter)\(|\$(stateProvider|routeProvider|compile)\b' .
-rg -n <EXCL> '\$(scope|rootScope|watch|watchCollection|emit|broadcast|http|resource|q|timeout|interval)\b' .
-rg -n <EXCL> '\$\(document\)\.ready|\$\(function|\.on\(|\.click\(|\.change\(|\.submit\(|\$\.(ajax|get|post)\(|\.val\(|\.html\(|\.append\(' .
-rg -n -g '*.{jsp,jspx,html,htm,ftl,vm}' <EXCL> 'th:(text|if|each|href|src|class|object|field|value|action|replace|insert|fragment|with|unless|switch|case|include|attr|inline)\b|<%@|<jsp:|<c:(if|forEach|choose)|sec:authorize|shiro:|_csrf|\$\{[^}]+\}' .
-rg -n -g '*.{jsp,jspx,html,htm,ftl,vm,js}' <EXCL> 'session\.|request\.|window\.|location\.href|setInterval\(|postMessage\(' .
-rg -n -g '!**/{node_modules,dist,build,coverage}/**' -g '!**/{package-lock.json,pnpm-lock.yaml,yarn.lock}' 'createApp|createRouter|defineStore|axios|createI18n|proxy|rollupOptions|getPages|element-plus|@opentiny/vue|ant-design-vue|naive-ui|pinia|jquery' .
-```
-
-These commands discover candidates only. Read definitions, callers, templates, callbacks, API wrappers, and final consumers before drawing conclusions.
+Use Codebase Memory first. Only when graph discovery needs a fallback or when scanning non-code JSP/Thymeleaf templates, literals, and configs, read `references/fallback-scan-commands.md` for vendor-excluded `rg` patterns (candidates only — always verify definitions, callers, templates, and API consumers before concluding).
 
 ## Hosted Migration Rules
 
@@ -216,4 +203,5 @@ For each selected page or user behavior (1 to 5 per run):
 - `references/angularjs-vue3-migration-method.md`: greenfield fallback guidance. Not loaded on the hosted path; load only in `greenfield` mode or when no host exists.
 - `references/jquery-vue3-business-logic-analysis.md`: jQuery business logic analysis method and table contracts.
 - `references/business-logic-variable-flow-analysis.md`: evidence-backed business-flow and variable-chain tracing contracts.
+- `references/fallback-scan-commands.md`: vendor-excluded `rg` fallback commands for non-code templates, literals, and configs.
 - `scripts/generate_migration_plan.py`: generates dual-repo evidence baseline artifacts for `assess`, `design`, or `verify`.

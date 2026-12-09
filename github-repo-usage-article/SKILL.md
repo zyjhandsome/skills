@@ -15,7 +15,7 @@ metadata:
 
 把一个开源仓库写成**可独立阅读、可直接照做**的中文长文。读者从「想快速上手的工程师」到「想快速选型的技术负责人」都能各取所需。
 
-配套文件(全部在本目录,分享时整夹复制即可):
+配套文件(全部在本技能目录 `<skill-dir>` 下,分享时整夹复制即可;命令行均用读取本 `SKILL.md` 时的绝对目录 `"<skill-dir>/..."`):
 
 | 文件 | 何时读 |
 |---|---|
@@ -42,7 +42,7 @@ metadata:
 - [ ] 3. 建覆盖矩阵:仓库能力每一行只标「案例 / mini 案例 / 未核实」;高频能力必须是前两种,写不出做法就标未核实
 - [ ] 4. 套 [TEMPLATE.md](TEMPLATE.md),每个案例走「六件套」
 - [ ] 5. 中文化:行话首次注释;示例输出标「示意」;安装写进案例 A
-- [ ] 6. 跑校验: python scripts/validate.py <成稿.md> --type <mcp|cli|skills|rules|flow-cli|lib>
+- [ ] 6. 跑校验: python "<skill-dir>/scripts/validate.py" <成稿.md> --type <mcp|cli|skills|rules|flow-cli|lib>
 - [ ] 7. 过「人工判断清单」;机械项 + 人工项都过才交付
 ```
 
@@ -55,7 +55,7 @@ metadata:
 1. 命令名、安装脚本、条目清单、分类口径是否变了。
 2. 只改漂移处:案例 A 安装命令、覆盖索引、常见坑、校验脚注。
 3. 结构已是现行骨架则保持;若仍有「新手专区」或中文序数标题,先改结构再改内容。
-4. 再跑 `validate.py --type …`。
+4. 再跑 `python "<skill-dir>/scripts/validate.py" <成稿.md> --type …`。
 
 ---
 
@@ -179,7 +179,7 @@ Stars / release / 下载量 / 安装量**禁止手写精确数**。电梯简介�
 ## 机械闸门(脚本判 · 不过不交付)
 
 ```text
-python scripts/validate.py <成稿.md> --type <mcp|cli|skills|rules|flow-cli|lib>
+python "<skill-dir>/scripts/validate.py" <成稿.md> --type <mcp|cli|skills|rules|flow-cli|lib>
 ```
 
 脚本检查:必需区块、无中文序数标题、无「新手专区」、无野生 H1、无 `[[双链]]`、无按序数的交叉引用、文内锚点能跳、每个案例六件套齐全、角色与场景非逐字相同、实操卡五字段、示例输出的标题或块内标了「示例/示意」、非 MCP 仓无污染短语、无手写 Stars/安装量、有校验脚注。未传 `--type` 时,出现 MCP 专属表述且通篇不像 MCP 仓,按 ERROR,不降成 WARN。

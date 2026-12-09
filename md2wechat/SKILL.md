@@ -43,8 +43,8 @@ metadata:
 - 做 `editorial` 时，必须读 [references/editorial-and-audio.md](references/editorial-and-audio.md)。
 - 处理微信 HTML、表格或粘贴问题时，读 [references/wechat-constraints.md](references/wechat-constraints.md)。
 - 查看命名和封面提示词时，读 [examples.md](examples.md)。
-- 修订已发布的公众号稿（成稿已删）时，读下文「修订已发布稿」，用 `scripts/extract_draft_from_html.py` 把成稿从 HTML 还原，不要徒手从 HTML 抄。
-- 改脚本后跑 `python -m unittest discover -s scripts/tests -v`，以及 `python scripts/build_wechat_html.py --self-test`。封面测试需要 Pillow 和一套中文字体（见第 4 步）；`scripts/tests/test_upstream_contract.py` 会直接读取同级 `content-structuring/fixtures/`，缺少该技能时自动跳过。所有脚本输出 UTF-8，Windows 终端乱码时先 `chcp 65001`。
+- 修订已发布的公众号稿（成稿已删）时，读下文「修订已发布稿」，用 `"<skill-dir>/scripts/extract_draft_from_html.py"` 把成稿从 HTML 还原，不要徒手从 HTML 抄。
+- 在 `<skill-dir>` 下改脚本后跑 `python -m unittest discover -s scripts/tests -v`，以及 `python scripts/build_wechat_html.py --self-test`。封面测试需要 Pillow 和一套中文字体（见第 4 步）；`scripts/tests/test_upstream_contract.py` 会直接读取同级 `content-structuring/fixtures/`，缺少该技能时自动跳过。所有脚本输出 UTF-8，Windows 终端乱码时先 `chcp 65001`。
 
 ## Outputs
 
@@ -65,6 +65,8 @@ metadata:
 
 ## Workflow
 
+下文命令中 `<skill-dir>` 为本次读取此 `SKILL.md` 所在的绝对目录。
+
 ### 1. Resolve and diagnose
 
 以 `*_整理文档.md` 为内容源；只有 HTML 时，先寻找同名 Markdown，找不到再谨慎提取正文并披露这一降级。同名 HTML 也可用于提取用户明确要求保留的图。先判断受众、原稿信息密度、可验证边界和最值得承诺的一条主线。用户没有指定读者时，从标题、栏目和原稿语气合理推断，不必停下来提问。
@@ -72,7 +74,7 @@ metadata:
 先做运营规范门禁，再做覆盖审计。政策先于覆盖：`full` 不能用来重印被阻断的主张。
 
 ```bash
-python scripts/scan_wechat_policy.py "<整理文档.md>"
+python "<skill-dir>/scripts/scan_wechat_policy.py" "<整理文档.md>"
 ```
 
 退出码 1：按 [wechat-operation-policy.md](references/wechat-operation-policy.md) 判 `可发布 / 改写后可发布 / 不可发布`。闭门会外泄全文、未证实融资新闻、落马官员关系 → **不可发布，停交付**。改写不能把泄稿合法化；归因到「知情人士」也不能把传闻当新闻。只有公开可核实的主线，才继续往下写。
@@ -81,21 +83,30 @@ python scripts/scan_wechat_policy.py "<整理文档.md>"
 
 ### 2. Edit the content
 
-`editorial`：先在临时目录写公众号成稿 Markdown，再生成 HTML。先抄源稿 H1 和读者向 H2（不含「关键语录与交锋时刻」），再写节内正文。公众号适配发生在**节内**：去掉「核心洞察/深度解析/对谈实录」标签，把对话改成叙述，表格改成口语化结论，删掉目录、术语表、自检、关键语录汇编、编者注和抓取流水。叙述可以短段。一段大约 150 字、后面还有下一个论证动作，就拆开；校验器在单段超过 200 字时 WARN，不阻断。150 和 200 都不是删实录的上限。不要为了压到旧的字数带而删掉实录里的独立回合。什么留下、什么才是重复，按 [editorial-and-audio.md](references/editorial-and-audio.md) 的「What survives compression」。整理文档里已经加粗或写进核心洞察、术语表的判断，用 `==这句话==` 做成浅底荧光笔，每节一两处即可。不要把一节的洞察句提升为新 H2。链接、来源和复杂数字不要打断正文播报。正文主动提出的问题必须在本节或后文明确回答。只有用户明确要求「改写标题」，或源稿 H1 本身触碰运营规范 4.11 时，才另写 H1/H2，并给校验器加 `--allow-heading-rewrite`。
+`editorial`：
+- 先在临时目录写公众号成稿 Markdown，再生成 HTML。先抄源稿 H1 和读者向 H2（不含「关键语录与交锋时刻」），再写节内正文。
+- 公众号适配发生在**节内**：去掉「核心洞察/深度解析/对谈实录」标签，把对话改成叙述，表格改成口语化结论，删掉目录、术语表、自检、关键语录汇编、编者注和抓取流水。
+- 叙述可以短段：一段大约 150 字、后面还有下一个论证动作，就拆开；校验器在单段超过 200 字时 WARN，不阻断。150 和 200 都不是删实录的上限；不要为了压到旧的字数带而删掉实录里的独立回合。什么留下、什么才是重复，按 [editorial-and-audio.md](references/editorial-and-audio.md) 的「What survives compression」。
+- 整理文档里已经加粗或写进核心洞察、术语表的判断，用 `==这句话==` 做成浅底荧光笔，每节一两处即可；不要把一节的洞察句提升为新 H2。
+- 链接、来源和复杂数字不要打断正文播报；正文主动提出的问题必须在本节或后文明确回答。
+- 只有用户明确要求「改写标题」，或源稿 H1 本身触碰运营规范 4.11 时，才另写 H1/H2，并给校验器加 `--allow-heading-rewrite`。
 
 手机上长时间读，还要守这几条，不能靠删实录来换：人名在换人时写出，同一个人接着说就不要每段再用全名起句；大约 40 字以内的短问句跟回答写在同一段，问和答都留着。术语第一次写「中文（English）」，后面只用较短的那一个。核心导读先给一个能看见的场面，再堆缩写。读者向 H2 达到 12 节时，生成脚本会用源稿该节核心洞察的第一句，在标题下加一行灰色本节句（`#4A4A45`）；正文开头已经是这句就不再重复。成稿若写了 `> **本节**：...`，以成稿为准，不要另写一句新判断。短文不加本节句。
 
 `full`：保留原稿主体和三层结构；删除目录、术语表、自检、关键语录汇编、抓取流水、编辑注及冗长免责声明。输出文件名仍是 `{原文文件名}_公众号文章.html`。
 
-共同要求：归属写在正文动词里，按 [content-integrity.md](references/content-integrity.md) 的 Attribution 规则执行（点名的人保留姓名、两个数字两个归属、让步句跟着结论走、简介问题不是嘉宾结论、未核实不升级成事实）。来源与说明写「原文：{原标题}」，下一行写「发布：{YYYY-MM-DD}」（合集多个日期用顿号）。不要视频链接、把日期括在标题后面，或编辑说明。日期只取「发布时间」开头已经认定的日期，括号里的现场日、抓取日、另一口径留在整理文档；这一格没有合法日期就不要写「发布」行。原标题含 `|` 时整理文档里写的是 `\|`，脚本会还原，不要改成全角「｜」或删掉后半截。标题和正文不要用外泄、全文、突然、震惊、心虚、爆料做传播点。
+共同要求：
+- **动词内归属**：归属写在正文动词里，按 [content-integrity.md](references/content-integrity.md) 的 Attribution 规则执行（点名的人保留姓名、两个数字两个归属、让步句跟着结论走、简介问题不是嘉宾结论、未核实不升级成事实）。
+- **页脚原文与发布日**：来源与说明写「原文：{原标题}」，下一行写「发布：{YYYY-MM-DD}」（合集多个日期用顿号）。不要视频链接、把日期括在标题后面，或编辑说明。日期只取「发布时间」开头已经认定的日期，括号里的现场日、抓取日、另一口径留在整理文档；这一格没有合法日期就不要写「发布」行。
+- **转义与传播禁词**：原标题含 `|` 时整理文档里写的是 `\|`，脚本会还原，不要改成全角「｜」或删掉后半截。标题和正文不要用外泄、全文、突然、震惊、心虚、爆料做传播点。
 
 ### 3. Build paste-ready HTML
 
 使用绝对路径，避免依赖当前目录：
 
 ```bash
-python scripts/build_wechat_html.py "<临时成稿.md>" --mode editorial --out "<原文文件名>_公众号文章.html" --source "<整理文档.md>"
-python scripts/build_wechat_html.py "<整理文档.md>" --mode full
+python "<skill-dir>/scripts/build_wechat_html.py" "<临时成稿.md>" --mode editorial --out "<原文文件名>_公众号文章.html" --source "<整理文档.md>"
+python "<skill-dir>/scripts/build_wechat_html.py" "<整理文档.md>" --mode full
 ```
 
 从临时成稿构建时必须带 `--source <整理文档.md>`：脚本把源稿文件名和哈希写进 HTML 注释，校验器据此发现「整理文档后来改过、公众号稿没跟上」。整理文档每次修订后，都要重写成稿并重新生成，不能只重新校验。
@@ -106,7 +117,12 @@ python scripts/build_wechat_html.py "<整理文档.md>" --mode full
 
 默认输出 `{原文文件名}_公众号文章.html`，与源文件同目录。从临时成稿构建时必须 `--out` 到该路径。
 
-复制区域 `#wechat-article` 内必须全是内联样式，不依赖 class、外链 CSS、JavaScript 或 Mermaid。行高用大于该元素字号的 `px`，不要无单位倍数。每个块写明 `text-align:left` 或 `center`（只有标题、副标题与图片图注居中）。`p` / `h1`–`h3` / `td` 的文字包在一个 `<span>` 里，避免浏览器复制出 `text-align:start`，也避免加粗和荧光笔被行高检测当成叠字。正文表格在 `editorial` 中改写为句子；`full` 中 ≤4 列转内联表，≥5 列转卡片。独立行 `![alt](https://...)` 与紧邻 `*图注*` 会编译为带 `referrerpolicy="no-referrer"` 的内联样式 `<img>` 卡片与剥离外部 URL 后的纯文本图注（正文仍须用「如图 N 所示，…」写清结论以保证听书可懂）。`editorial` 模式会自动剥离 `<video>`、` ```mermaid ` 与 `**全名**（14:20）：「…」` 类时间码角注，保持听书纯净；`full` 模式会追踪代码围栏，将 `<video>` 与 ` ```mermaid ` 优雅降级为纯文本说明卡而非泄漏源码（仅用户明确要求保留流程图画面时，才渲染为 PNG 以普通图片插入；不得保留 Mermaid 源码）。
+复制区域 `#wechat-article` 内联渲染契约：
+- 必须全是内联样式，不依赖 class、外链 CSS、JavaScript 或 Mermaid；行高用大于该元素字号的 `px`（不要无单位倍数）；每个块写明 `text-align:left` 或 `center`（只有标题、副标题与图片图注居中）。
+- `p` / `h1`–`h3` / `td` 的文字包在一个 `<span>` 里，避免浏览器复制出 `text-align:start`，也避免加粗和荧光笔被行高检测当成叠字。
+- 正文表格在 `editorial` 中改写为句子；`full` 中 ≤4 列转内联表，≥5 列转卡片。
+- 独立行 `![alt](https://...)` 与紧邻 `*图注*` 会编译为带 `referrerpolicy="no-referrer"` 的内联样式 `<img>` 卡片与剥离外部 URL 后的纯文本图注（正文仍须用「如图 N 所示，…」写清结论以保证听书可懂）。
+- `editorial` 模式自动剥离 `<video>`、` ```mermaid ` 与 `**全名**（14:20）：「…」` 类时间码角注，保持听书纯净；`full` 模式追踪代码围栏，将 `<video>` 与 ` ```mermaid ` 优雅降级为纯文本说明卡而非泄漏源码（仅用户明确要求保留流程图画面时，才渲染为 PNG 以普通图片插入；不得保留 Mermaid 源码）。
 
 ### 4. Make the cover
 
@@ -119,8 +135,8 @@ python scripts/build_wechat_html.py "<整理文档.md>" --mode full
 3. `overlay_cover_text.py` 叠字。脚本会选用宋体标题（华文中宋等）、字距、陶土色标题 `#A85533`、浅陶土人物行 `#B09480`、中间细分隔线；长标题按冒号折行并自动缩小字号。不要手写另一套颜色或微软雅黑纯黑硬叠。
 
 ```bash
-python scripts/make_cover_235.py "<generated.png>" --out "<临时>/cover-crop.png"
-python scripts/overlay_cover_text.py "<临时>/cover-crop.png" --title "<H1>" --people "<人物>" --out "<原文文件名>_公众号封面.png"
+python "<skill-dir>/scripts/make_cover_235.py" "<generated.png>" --out "<临时>/cover-crop.png"
+python "<skill-dir>/scripts/overlay_cover_text.py" "<临时>/cover-crop.png" --title "<H1>" --people "<人物>" --out "<原文文件名>_公众号封面.png"
 ```
 
 叠字脚本把标题写入 PNG tEXt，校验器拿它和文章 H1 对。已经叠过字的文件会拒绝第二次写入；改标题时从无字裁切图重跑。
@@ -132,16 +148,21 @@ python scripts/overlay_cover_text.py "<临时>/cover-crop.png" --title "<H1>" --
 ### 5. Validate before delivery
 
 ```bash
-python scripts/validate_wechat_bundle.py "<原文文件名>_公众号文章.html" --cover "<原文文件名>_公众号封面.png" --source "<整理文档.md>" --audit "<临时目录>/公众号内容审计.md"
+python "<skill-dir>/scripts/validate_wechat_bundle.py" "<原文文件名>_公众号文章.html" --cover "<原文文件名>_公众号封面.png" --source "<整理文档.md>" --audit "<临时目录>/公众号内容审计.md"
 # 仅当用户明确要求改写标题时加： --allow-heading-rewrite
 # 仅当走完下文「误报流程」、正文仍保留触发词时加： --policy-ack <code>:<理由≥8字>
 ```
 
 必须修到退出码为 0。缺 `--source` / `--audit` 会失败（调试结构可用 `--html-only`，不能当交付）。
 
-校验器判失败的项：HTML 结构与内联样式；来源页脚含原文，发布日若出现则只能是 ISO 日期且与源稿「发布时间」已认定的日期一致，原标题没被 `\|` 截断（`TRUNCATED 原文`）；封面比例、封面 tEXt 标题 = 文章 H1、封面/HTML 与原文文件名同茎；源稿 H1 / 读者向 H2 原样保留；源稿指纹缺失或与当前整理文档不一致（`STALE`）；漏进正文的转写过程笔记（ASR、字幕作…、听成、没有核对、没有姓、口播里）；正文仍带源稿的 stop 信号；审计文件不符合字面要求。`WARN`（段落超过 200 字、同一节多于一句句末免责声明）不阻断交付，但每条都要改或能说出保留理由。
+校验器阻断与告警规则：
+- **判失败（ERROR）**：HTML 结构与内联样式违规；来源页脚缺原文、发布日非 ISO 日期或与源稿「发布时间」已认定日期不一致、原标题被 `\|` 截断（`TRUNCATED 原文`）；封面比例不符、封面 tEXt 标题 ≠ 文章 H1、封面/HTML 与原文文件名不同茎；源稿 H1 / 读者向 H2 未原样保留；源稿指纹缺失或与当前整理文档不一致（`STALE`）；漏进正文的转写过程笔记（ASR、字幕作…、听成、没有核对、没有姓、口播里）；正文仍带源稿的 stop 信号；审计文件不符合字面要求。
+- **告警（WARN）**：段落超过 200 字、同一节多于一句句末免责声明——不阻断交付，但每条都要改或能说出保留理由。
 
-审计文件按 [content-integrity.md](references/content-integrity.md) 的骨架原样填写；校验器逐字读它：七个关键词（标题承诺、显式问题、事实与观点、来源披露、重要删除、运营规范、发布结论）必须都出现；`- 模式：editorial|full` 要与 HTML 实际模式一致；覆盖矩阵第一列必须逐字等于源稿读者向 H2、每个恰好一行、不得多出；处理只能是 `保留 / 删减 / 删除`，外加会被 editorial 拒绝的 `合并`（节内去掉三层仍标 `保留`；full 的 `删减 / 删除` 理由里必须含「运营规范」）；editorial 且源稿含「对谈人物」或「演讲」时，审计里必须出现「非逐字稿」四个字。
+审计文件按 [content-integrity.md](references/content-integrity.md) 的骨架原样填写（校验器逐字读它）：
+- 七个关键词（标题承诺、显式问题、事实与观点、来源披露、重要删除、运营规范、发布结论）必须都出现；`- 模式：editorial|full` 与 HTML 实际模式一致。
+- 覆盖矩阵第一列逐字等于源稿读者向 H2、每个恰好一行、不得多出；处理只能是 `保留 / 删减 / 删除`，外加会被 editorial 拒绝的 `合并`（节内去掉三层仍标 `保留`；full 的 `删减 / 删除` 理由里必须含「运营规范」）。
+- `editorial` 且源稿含「对谈人物」或「演讲」时，审计里必须出现「非逐字稿」四个字。
 
 **运营规范误报流程**（源稿扫描 stop，但人工判定是误报，例如公开演讲里讲者回忆一次闭门会）：① 审计「扫描」行照抄风险码，「处理」行写明为何是误报；② 「发布结论」写 `改写后可发布`——源稿仍带 stop 信号时校验器不接受 `可发布`；③ 优先改写正文去掉触发词；确需保留原词时，校验加 `--policy-ack <code>:<理由>`，code 取扫描器给出的风险码（`leak_closed_door` / `unverified_finance` / `political_public_event`），理由至少 8 字。`--policy-ack` 只放行正文残留，不改变源稿判定，也不能用来把真正的泄稿、未核实融资变成可发布；真正触碰条款的，按 [wechat-operation-policy.md](references/wechat-operation-policy.md) 停交付。
 
@@ -152,10 +173,10 @@ python scripts/validate_wechat_bundle.py "<原文文件名>_公众号文章.html
 成稿是临时文件，交付后已删。要改一篇已发布的公众号稿（补回漏掉的归属、改一句措辞），先把成稿还原出来，再走正常的改稿 → 构建 → 校验：
 
 ```bash
-python scripts/extract_draft_from_html.py "<原文文件名>_公众号文章.html" --out "<临时>/成稿.md" --source "<整理文档.md>"
+python "<skill-dir>/scripts/extract_draft_from_html.py" "<原文文件名>_公众号文章.html" --out "<临时>/成稿.md" --source "<整理文档.md>"
 # 在 <临时>/成稿.md 上改
-python scripts/build_wechat_html.py "<临时>/成稿.md" --mode editorial --out "<原文文件名>_公众号文章.html" --source "<整理文档.md>"
-python scripts/validate_wechat_bundle.py …   # 同第 5 步
+python "<skill-dir>/scripts/build_wechat_html.py" "<临时>/成稿.md" --mode editorial --out "<原文文件名>_公众号文章.html" --source "<整理文档.md>"
+python "<skill-dir>/scripts/validate_wechat_bundle.py" …   # 同第 5 步
 ```
 
 还原脚本只认本技能生成的 HTML：H1、人物背景、全文论点、洞察卡、对话卡、原图卡片（`<img>` + 图注）、代码块、荧光笔、加粗、链接都回到成稿语法，「第 N 节」会去掉（构建时再加）。带 `--source` 时元数据表从整理文档原样抄回来，不带就只剩页脚里的原标题，副标题会丢。它是还原手段，不是第二份内容源：改完仍要对照整理文档核内容，交付前删掉临时成稿。

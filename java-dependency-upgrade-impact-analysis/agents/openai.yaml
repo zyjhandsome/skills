@@ -1,11 +1,8 @@
 interface:
   display_name: "Java Dependency Upgrade Impact Analysis"
   short_description: "JVM upgrade impact analysis with human gates"
-  default_prompt: >
-    Use $java-dependency-upgrade-impact-analysis when the user names this skill
-    or pastes a Java/Maven/Gradle from→to table / inventory ask. Short prompts
-    are enough. Always load SKILL.md first, then only the references needed for
-    the case. Run environment preflight before analysis. Analysis only — no
-    manifest or source edits. Preserve explicit downgrades with a warning. When
-    a requested target is missing, offer verified alternatives for human choice
-    instead of silently substituting or deadlocking.
+  default_prompt: >-
+    Use $java-dependency-upgrade-impact-analysis for Java Maven/Gradle from→to
+    dependency upgrades, BOM conflicts, or repo-wide inventories.
+    Always load SKILL.md first, run environment preflight, and follow its
+    confirmation gates; analysis only — never edit manifests or source files.

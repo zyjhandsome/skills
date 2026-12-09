@@ -9,7 +9,7 @@ description: >-
   real-device checks.
 metadata:
   author: zyjhandsome
-  version: "1.0.0"
+  version: "1.0.1"
   category: parity-qa
 ---
 
@@ -35,10 +35,10 @@ metadata:
 
 ## 前置门槛：Playwright
 
-第一步先探测环境，**不要在未获授权时执行任何安装命令**：
+第一步先探测环境，**不要在未获授权时执行任何安装命令**（下文 `<skill-dir>` 为读取本 `SKILL.md` 所在的绝对目录；命令均在被测项目或工作目录下执行，不要 `cd` 到技能目录）：
 
 ```bash
-node scripts/preflight.mjs
+node "<skill-dir>/scripts/preflight.mjs"
 ```
 
 - 退出码 `0`：环境就绪。把 `useConfig` 照抄进配置文件。
@@ -53,7 +53,7 @@ node scripts/preflight.mjs
 接触真实站点前可跑内置自检（判定规则 + 两个故意有差异的本地页，约 60 秒）：
 
 ```bash
-node scripts/selftest/run.mjs     # 含 unit.mjs；也可单独跑 node scripts/selftest/unit.mjs
+node "<skill-dir>/scripts/selftest/run.mjs"     # 含 unit.mjs；也可单独跑 node "<skill-dir>/scripts/selftest/unit.mjs"
 ```
 
 ## 工作流
@@ -88,7 +88,7 @@ node scripts/selftest/run.mjs     # 含 unit.mjs；也可单独跑 node scripts/
 
      不要称「最新窗口」。禁止说「不用回复」，禁止本轮死等 `timeoutMs`。
    - 用户回复「已登录」后，先读本侧原后台进程的最新输出。若已返回 `status=ready`，直接继续。
-     若仍在等待登录，立即执行 `node scripts/prepare-auth.mjs --config <file> --side <side> --confirm`。
+     若仍在等待登录，立即执行 `node "<skill-dir>/scripts/prepare-auth.mjs" --config <file> --side <side> --confirm`。
      `confirm-written` 只表示确认已送达。即使提示「没有正在等待的登录窗口」，也要回看原进程的最终结果。
      本侧返回 `status=ready` 才继续；若失败，原样回报原因并停在本侧。
 3. **数据前提** `dataParity`：
@@ -108,7 +108,7 @@ node scripts/selftest/run.mjs     # 含 unit.mjs；也可单独跑 node scripts/
 
 ### 第 2 步：写配置文件
 
-按被测页面形态复制模板到工作目录：
+按被测页面形态从 `<skill-dir>/` 复制模板到工作目录：
 
 | 模板 | 适用 |
 |---|---|
@@ -139,7 +139,7 @@ node scripts/selftest/run.mjs     # 含 unit.mjs；也可单独跑 node scripts/
 先只启动 baseline（后台运行）：
 
 ```bash
-node scripts/prepare-auth.mjs --config parity-config.json --side baseline
+node "<skill-dir>/scripts/prepare-auth.mjs" --config parity-config.json --side baseline
 ```
 
 等它给出两类真实结果之一（开窗话术与 `--confirm` 见第 1 步配方；完整状态机见 `references/ask-template.md`）：
@@ -150,14 +150,14 @@ node scripts/prepare-auth.mjs --config parity-config.json --side baseline
 baseline 已是 `status=ready` 之后，才启动 candidate，并按同样的两类结果处理：
 
 ```bash
-node scripts/prepare-auth.mjs --config parity-config.json --side candidate
+node "<skill-dir>/scripts/prepare-auth.mjs" --config parity-config.json --side candidate
 ```
 
 **禁止**同时打开两侧登录窗。**禁止**用 WebSearch、浏览器工具或手动点页面来「搞清楚怎么登录」。
 
 ```bash
-node scripts/capture.mjs --config parity-config.json --side baseline
-node scripts/capture.mjs --config parity-config.json --side candidate
+node "<skill-dir>/scripts/capture.mjs" --config parity-config.json --side baseline
+node "<skill-dir>/scripts/capture.mjs" --config parity-config.json --side candidate
 ```
 
 每个状态落盘：`shot.png`、`dom.json`、`styles.json`、`runtime.json`、`meta.json`。
@@ -174,13 +174,13 @@ node scripts/capture.mjs --config parity-config.json --side candidate
 被测页本身就是登录页时，用 `assertLanded.allowUrl` 显式放行。
 
 只有用户明确选择「从我的浏览器导出会话」时，才走
-`scripts/export-storage-state.mjs`（该脚本不得 `browser.close()`）。命令见
+`"<skill-dir>/scripts/export-storage-state.mjs"`（该脚本不得 `browser.close()`）。命令见
 `references/playwright-setup.md`。
 
 ### 第 4 步：比对与出报告
 
 ```bash
-node scripts/compare.mjs --config parity-config.json
+node "<skill-dir>/scripts/compare.mjs" --config parity-config.json
 ```
 
 产出 `parity-report.md`、`parity-summary.json`、`diff/*.png`。

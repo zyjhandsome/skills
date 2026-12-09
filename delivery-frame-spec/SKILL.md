@@ -8,7 +8,7 @@ description: >-
   需求边界, 规格闸门. Hands off to delivery-plan-tasks or delivery-execute-verify.
 metadata:
   author: zyjhandsome
-  version: "1.6.0"
+  version: "1.6.1"
   category: delivery
 ---
 
@@ -113,7 +113,11 @@ Explanation or investigation without requested changes. Output: conclusion, evid
 
 ### Quick
 
-Only when impact is bounded and **no** red-line domain is involved (auth, payment, permission, privacy, migration, concurrency, public API/protocol, destructive behavior, core business paths are **never** Quick). Create the lightweight contract (`references/routing-and-gates.md` has the shape): goal/non-goals, affected files/symbols, observable behavior, minimum validation, forbidden scope, risk/unknowns, clarification completeness sweep result. Prefer scaffolding it: `scripts/delivery_scaffold.mjs quick-pack --change-dir openspec/changes/<id> --capability <cap> --goal … --impact …` emits proposal/minimal delta spec/tasks with the exact machine anchors `validate_delivery_change.mjs` reads — fill the placeholders, then run the schema's `validate`. Quick has no `design.md` **by design**: when `openspec status` shows design incomplete, tell the user that is expected for this lane; never write a filler design to satisfy status. Clarify blocking product questions via batch clarification. Present the contract, obtain an explicit go (e.g. “开始实施”), persist the Quick go with `record-gate --gate impl` per `references/handoff-contract.md` section 4, then hand off to `delivery-execute-verify`. A complete contract without a revision-bound go does not authorize implementation.
+- **Eligibility:** only when impact is bounded and **no** red-line domain is involved (auth, payment, permission, privacy, migration, concurrency, public API/protocol, destructive behavior, and core business paths are **never** Quick).
+- **Lightweight contract (`references/routing-and-gates.md`):** goal/non-goals, affected files/symbols, observable behavior, minimum validation, forbidden scope, risk/unknowns, and clarification completeness sweep result.
+- **Scaffold & validate:** prefer `scripts/delivery_scaffold.mjs quick-pack --change-dir openspec/changes/<id> --capability <cap> --goal … --impact …` to emit proposal/minimal delta spec/tasks with the exact machine anchors `validate_delivery_change.mjs` reads — fill placeholders, then run the schema's `validate`.
+- **No `design.md` by design:** when `openspec status` shows design incomplete, tell the user that is expected for this lane; never write a filler design to satisfy status.
+- **Clarify & gate:** resolve blocking product questions via batch clarification, present the contract, obtain an explicit go (e.g. “开始实施”), persist the Quick go with `record-gate --gate impl` per `references/handoff-contract.md` section 4, then hand off to `delivery-execute-verify`. A complete contract without a revision-bound go does not authorize implementation.
 
 ### Standard
 

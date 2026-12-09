@@ -469,4 +469,5 @@ show-me/
 
 安装：将需要的技能目录复制到项目的 `.cursor/skills/` 或 `~/.cursor/skills/` 即可。
 
+技能设计、工程化与三阶评测规约见 [`docs/skill-authoring-and-evaluation-spec.md`](./docs/skill-authoring-and-evaluation-spec.md)。  
 Frontmatter 与剧本契约自检：`node docs/tests/run_all.mjs`（单独校验技能元数据：`node docs/tests/test_skills_frontmatter.mjs`）。

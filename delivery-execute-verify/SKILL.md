@@ -8,7 +8,7 @@ description: >-
   resolved OpenSpec `archive_change` operation).
 metadata:
   author: zyjhandsome
-  version: "1.6.0"
+  version: "1.6.1"
   category: delivery
 ---
 
@@ -136,14 +136,22 @@ The re-entering stage runs the three-item consume check in `handoff-contract.md`
 
 ## Fresh Verification Gate
 
-Immediately before any completion claim, run `references/artifact-gate-checks.md` items G1–G9 as applicable. G9 is mandatory when `quality_profiles.visual=required`: create and validate this family’s own `delivery-visual-evidence/v1` record, covering the approved revision and required states against their baseline, substitute or new-UI `spec_assertion`. An external report may be cited by path/digest, but its Skill/schema is never required and it is never validated as Delivery state. Then: identify the commands proving current requirements → run the full current set → read complete output/exit codes/failure counts → verify each Requirement/Scenario against implementation → check diff/impact against plan and forbidden scope → run risk-appropriate code review → resolve CRITICAL, fix or explicitly accept WARNING → record commands, time, outputs, residual risk.
+Immediately before any completion claim:
+1. Run `references/artifact-gate-checks.md` items G1–G9 as applicable. G9 is mandatory when `quality_profiles.visual=required`: create and validate this family’s own `delivery-visual-evidence/v1` record covering the approved revision and required states against their baseline, substitute, or new-UI `spec_assertion` (an external report may be cited by path/digest, never required or validated as Delivery state).
+2. Identify the commands proving current requirements → run the full current set → read complete output, exit codes, and failure counts.
+3. Verify each Requirement/Scenario against implementation and check diff/impact against the plan and forbidden scope.
+4. Run risk-appropriate code review → resolve CRITICAL, fix or explicitly accept WARNING → record commands, time, outputs, and residual risk.
 
 Runtime tests prove current runtime/static state; OpenSpec verify proves spec completeness/coherence. Neither substitutes for the other.
 Functional smoke and code review do not substitute for required visual evidence.
 
 ## Verified close-out protocol
 
-Trigger (all required): implementation go recorded; every authoritative task `- [x]` (or lightweight contract fully done); Fresh Verification Gate freshly passed with recorded evidence; spec coherence check passed with no blocking gaps; code review gate satisfied — **Medium/High: an independent reviewer (separate SubAgent or human) returns `pass`/`warn` with no CRITICAL** (`code_review.mode: independent`; SubAgent review is always available, so there is no self-review close for Medium/High); Low: independent review by default, `low_accepted` only if the user explicitly declines and accepts residual risk; no open blocking residual.
+Trigger (all required):
+- Implementation go recorded and every authoritative task `- [x]` (or lightweight contract fully done).
+- Fresh Verification Gate freshly passed with recorded evidence, and spec coherence check passed with no blocking gaps.
+- Code review gate satisfied — **Medium/High: an independent reviewer (separate SubAgent or human) returns `pass`/`warn` with no CRITICAL** (`code_review.mode: independent`; SubAgent review is always available, so there is no self-review close for Medium/High); Low: independent review by default, `low_accepted` only if the user explicitly declines and accepts residual risk.
+- No open blocking residual.
 
 Then, in the same turn: write/update `verification.md` (template: `references/verification-template.md`) with evidence and residuals → set `overall_status: verified` + `archive.status: deferred_to_openspec` → state that sync/archive is not done here and the next step is the resolved `archive_change` operation → offer optional next steps (archive, then commit/PR/merge/keep) — **ask** before any git mutation.
 

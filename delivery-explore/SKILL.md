@@ -7,7 +7,7 @@ description: >-
   Does not approve specs or implement code; hands off only to delivery-frame-spec.
 metadata:
   author: zyjhandsome
-  version: "1.6.0"
+  version: "1.6.1"
   category: delivery
 ---
 

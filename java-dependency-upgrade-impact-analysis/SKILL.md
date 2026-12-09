@@ -3,7 +3,7 @@ name: java-dependency-upgrade-impact-analysis
 description: "Analyze, never implement, Java Maven/Gradle dependency upgrades, downgrades, BOM conflicts, CVE bumps, unused-jar removal, or repo-wide inventories (including a same-generation Boot BOM bump for named jars). Route app-wide Boot 3.x→4.x or 4.x upgrades to spring-boot-4-upgrade; Boot 2.x to 3.x is outside both skills."
 metadata:
   author: zyjhandsome
-  version: "1.0.0"
+  version: "1.0.1"
   category: upgrade-analysis
 ---
 
@@ -131,7 +131,7 @@ Resolve the report directory in this order:
 1. Explicit `--output-dir` override when the caller must write elsewhere.
 2. Existing `--change-dir` → `<change-dir>/evidence/java-dependency-upgrade/`
 3. Else match an existing `openspec/changes/<id>/` (one → use; many or none → ask).
-   Offer `~/.cache/java-dependency-upgrade/<project-directory-name>/` and do not
+   Offer `~/.cache/java-dependency-upgrade/<project-directory-name>/` (expand `~` to user home path on Windows) and do not
    create it until the user accepts that path or names another directory.
 
 Do **not** invent a project-root report folder or create OpenSpec changes.

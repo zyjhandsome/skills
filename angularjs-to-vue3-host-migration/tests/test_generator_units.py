@@ -410,7 +410,7 @@ class SkillDedupeTest(unittest.TestCase):
 
 class ScanCommandLintTest(unittest.TestCase):
     FILES = [
-        "SKILL.md",
+        "references/fallback-scan-commands.md",
         "references/jquery-vue3-business-logic-analysis.md",
         "references/angularjs-vue3-migration-method.md",
     ]
@@ -426,10 +426,12 @@ class ScanCommandLintTest(unittest.TestCase):
                     self.assertLess(line.index("-g '*."), line.index("<EXCL>"), f"{rel}: {line}")
 
     def test_skill_defines_excl_once_with_recursive_dirs(self):
-        text = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
-        self.assertEqual(1, text.count("EXCL = "))
-        self.assertIn("-g '!**/{node_modules,bower_components,dist,build,target,coverage,vendor,vendors,lib,libs,locale,locales,test,tests,e2e-tests}/**'", text)
-        self.assertIn('python -B "<skill-dir>/scripts/generate_migration_plan.py" verify', text)
+        scan_text = (SKILL_ROOT / "references/fallback-scan-commands.md").read_text(encoding="utf-8")
+        skill_text = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+        self.assertEqual(1, scan_text.count("EXCL = "))
+        self.assertIn("-g '!**/{node_modules,bower_components,dist,build,target,coverage,vendor,vendors,lib,libs,locale,locales,test,tests,e2e-tests}/**'", scan_text)
+        self.assertIn("references/fallback-scan-commands.md", skill_text)
+        self.assertIn('python -B "<skill-dir>/scripts/generate_migration_plan.py" verify', skill_text)
 
 
 class ConstructMappingTest(unittest.TestCase):

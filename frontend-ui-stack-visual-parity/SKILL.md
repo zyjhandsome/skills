@@ -84,10 +84,10 @@ Templates: `templates/visual-parity-packet.md`, `templates/visual-summary.json`,
 and `templates/capture-manifest.json`. Prose: Simplified Chinese; keep package names,
 paths, class prefixes, commands, enums, URLs verbatim.
 
-Before claiming completion, run
-`python scripts/validate_visual_report.py <report.md>`. A passing validator
+Before claiming completion (`<skill-dir>` is the folder holding this `SKILL.md`), run
+`python -B "<skill-dir>/scripts/validate_visual_report.py" <report.md>`. A passing validator
 proves report shape only; it does not manufacture a baseline or visual evidence.
-Also run `python scripts/validate_visual_summary.py <visual-summary.json>`.
+Also run `python -B "<skill-dir>/scripts/validate_visual_summary.py" <visual-summary.json>`.
 
 ## Status axes
 

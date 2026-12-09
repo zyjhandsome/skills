@@ -112,8 +112,10 @@ placeholder, stop and obtain the concrete values before discovery.
     independent review checks. Return discovery backflow for implementation
     defects; do not edit application code. Repeat the complete affected state set;
     do not convert UI-library defaults into accepted differences. Validate JSON
-    artifacts with `scripts/validate_runtime_evidence.mjs`,
-    `scripts/validate_visual_evidence.mjs`, and `scripts/validate_domain_packet.mjs`.
+    artifacts (`<skill-dir>` is the folder holding this `SKILL.md`) with
+    `node "<skill-dir>/scripts/validate_runtime_evidence.mjs" <runtime-evidence.json> [current-source-revision] [current-host-revision]`,
+    `node "<skill-dir>/scripts/validate_visual_evidence.mjs" <visual-evidence.json>`, and
+    `node "<skill-dir>/scripts/validate_domain_packet.mjs" <domain-packet.json> [current-source-revision] [current-host-revision]`.
 11. **Exit safely.** Recommend removing fallback, listeners, legacy URLs/config,
     and A only after observation, rollback retirement, and release-owner criteria
     pass. The caller performs those mutations.
@@ -159,7 +161,7 @@ the route and page identity before each capture; a screenshot of the wrong page 
 a failed check. For tables, require geometry, typography, wrapping, border, state,
 control, and interaction evidence. Do not claim parity from code review,
 functional E2E, or screenshots alone. Validate completed evidence with
-`scripts/validate_visual_evidence.mjs` when a JSON evidence artifact is available.
+`node "<skill-dir>/scripts/validate_visual_evidence.mjs" <visual-evidence.json>` when a JSON evidence artifact is available.
 
 For strict parity, require structured style evidence rather than a prose or
 self-attested `computed_style=pass`: a complete style closure, per-state computed
@@ -175,7 +177,7 @@ artifact recorded in a revision-bound baseline manifest.
 Require `runtime-compatibility-evidence/v1` for A and B before install, build,
 test, codemod, or migration commands. Block when Node, package manager, lock owner,
 dependency target, license, registry, or command readiness is unknown or conflicted.
-Validate completed JSON evidence with `scripts/validate_runtime_evidence.mjs`.
+Validate completed JSON evidence with `node "<skill-dir>/scripts/validate_runtime_evidence.mjs" <runtime-evidence.json> [current-source-revision] [current-host-revision]`.
 
 ### Authorization
 
@@ -203,7 +205,7 @@ Return or update one `vue-migration-domain/v1` packet containing:
 - facts, inferences, decisions, blockers and authorization reference;
 - fresh verification results without claiming external lifecycle completion.
 
-Validate a persisted JSON packet with `scripts/validate_domain_packet.mjs`; its
+Validate a persisted JSON packet with `node "<skill-dir>/scripts/validate_domain_packet.mjs" <domain-packet.json> [current-source-revision] [current-host-revision]`; its
 `packet_digest` must be the validator's canonical `sha256:<hex>` value.
 
 Default to inline output for read-only assessment. Write a packet only to an

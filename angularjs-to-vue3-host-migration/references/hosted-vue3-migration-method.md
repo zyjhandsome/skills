@@ -1,5 +1,12 @@
 # Hosted AngularJS/JSP/jQuery To Vue3 Migration Method
 
+## Stage Load Map (Read Only What Your Active Mode Needs)
+
+- **Every hosted run (shared core):** `Position` → `Modes` (up to `Host-First Discovery`)
+- **`mode=assess`:** `Host-First Discovery` (incl. `Host Baseline Gap Table`), `Source Page Inventory`, `A/B Page Comparison` (`Orthogonal Unit Decisions`), `URL And Entry Mapping`, `Display Contract Matrix` (for `partial-overlap`), and `Host Compile And Diagnostic Overlay`
+- **`mode=design`:** `Source Contract Gates` → `Unit Batches`, `Host Compile And Diagnostic Overlay`, `Host Integration Checklist`, plus `Shell-Page Repair` / `First Slice` when repairing an existing shell entry
+- **`mode=verify`:** `Source Contract Gates` (`Comparison Surface` / `Comparison And Identity`), `Display Contract Matrix`, `Concrete Gates`, `Completion Authority`, and `Archive Gate`
+
 ## Position
 
 Default to migrating into an existing Vue3 host repository. The host owns the final entry, shell, auth, routing or MPA entry model, API client, state, component library, i18n, proxy, build, lockfile, Node baseline, and test gates.

@@ -6,7 +6,7 @@ description: >-
   Not for single-page native host porting with visual/rollback evidence (use vue2-pages-to-vue3-host-migration).
 metadata:
   author: zyjhandsome
-  version: "1.0.0"
+  version: "1.0.1"
   category: upgrade-analysis
 ---
 
@@ -26,7 +26,7 @@ directory under Output unless overridden.
 ## Environment preflight
 
 Before analysis (including manifest-only reads), run
-`references/environment-preflight.md` / `scripts/preflight.py`. Missing Node
+`references/environment-preflight.md` via `python -B "<skill-dir>/scripts/preflight.py" --project-root <dir>` (`<skill-dir>` = folder holding this `SKILL.md`). Missing Node
 (or project pin probe), package manager detection, or Python → batch-wide
 `analysis_status=blocked`; list gaps in chat; **do not write** reports. Host vs
 project Node mismatch is recorded, not a hard block. Node is two-plane: the
@@ -39,7 +39,7 @@ Network probe same wave; dual registry+docs failure → offline confirm gate.
 ## Boundaries
 
 - **Allowed:** read `package.json` / lockfiles / config / source / tests; run
-  read-only inventory (`scripts/profile_inventory.py`); fetch official migration
+  read-only inventory (`"<skill-dir>/scripts/profile_inventory.py"`); fetch official migration
   docs; write reports under the resolved Output directory.
 - **Forbidden:** `npm/pnpm/yarn/bun install` or upgrade; edit source or config;
   run migration codemods; treat build/start success as release proof.
@@ -84,7 +84,7 @@ build variant × scope** (A→B: workspace=A; scope often `page-closure`).
 1. Preflight; ask every triggered Wave 0 setup confirm in **one** message, each
    with a recommendation and a verbatim reply
    (`references/user-decision-catalog.md`). Exit `5` → `blocked`.
-2. Light inventory (`scripts/profile_inventory.py`). Cover
+2. Light inventory (`"<skill-dir>/scripts/profile_inventory.py"`). Cover
    `references/subsystem-inventory.md`. Record `lockfile_status`
    `present|absent|unparsed`; gate stays `frozen` unless `present`. Bind the
    packet to `repo_revision` and state `browser_support_floor` (§1 anchors).
@@ -140,12 +140,12 @@ first. Wave here = a confirmation batch, not a caller's session phase.
 ## Validator
 
 ```shell
-python -m unittest discover -s tests -v
-python scripts/validate_report.py <report.md>
-python scripts/validate_report.py --evidence-dir <evidence-dir> [--json]
-python scripts/validate_upgrade_summary.py <upgrade-summary.json>
-python scripts/preflight.py --project-root <dir> [--json]
-python scripts/profile_inventory.py --project-root <dir> [--json] [--output <inventory.json>]
+python -m unittest discover -s tests -v   # maintainer self-test (run inside <skill-dir>)
+python -B "<skill-dir>/scripts/validate_report.py" <report.md>
+python -B "<skill-dir>/scripts/validate_report.py" --evidence-dir <evidence-dir> [--json]
+python -B "<skill-dir>/scripts/validate_upgrade_summary.py" <upgrade-summary.json>
+python -B "<skill-dir>/scripts/preflight.py" --project-root <dir> [--json]
+python -B "<skill-dir>/scripts/profile_inventory.py" --project-root <dir> [--json] [--output <inventory.json>]
 ```
 
 Exit `0` pass / `3` errors / `4` missing. Pass = shape only. Fixtures:

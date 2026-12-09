@@ -318,6 +318,22 @@ function main() {
           );
         }
       }
+
+      // Runtime CLI invocations to python/node scripts/ must anchor to <skill-dir>/
+      const bareScriptCmd = /(?:python3?|node)\s+(?:-[A-Za-z0-9]+\s+)*["']?(?:\.\/)?scripts\//;
+      const bodyLines = text.split(/\r?\n/);
+      for (let idx = 0; idx < bodyLines.length; idx += 1) {
+        const ln = bodyLines[idx];
+        if (
+          bareScriptCmd.test(ln) &&
+          !ln.includes("在 `<skill-dir>` 下") &&
+          !ln.includes("inside <skill-dir>")
+        ) {
+          errors.push(
+            `${dir}:L${idx + 1}: bare runtime script invocation without "<skill-dir>/" anchor: ${ln.trim()}`
+          );
+        }
+      }
     }
   }
 

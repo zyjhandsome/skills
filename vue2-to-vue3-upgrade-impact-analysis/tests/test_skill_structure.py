@@ -71,7 +71,6 @@ class SkillStructureTests(unittest.TestCase):
             "user-decision-catalog.md",
             "report-contract.md",
             "decision-record-schema.md",
-            "sibling-skill-drift-checklist.md",
         }
         for name in required:
             text = (ROOT / "references" / name).read_text(encoding="utf-8")

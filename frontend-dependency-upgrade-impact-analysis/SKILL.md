@@ -8,13 +8,13 @@ description: >-
   runtime checks. Not for Vue 2→3 framework architecture, page-level migration, or post-upgrade CSS debugging.
 metadata:
   author: zyjhandsome
-  version: "1.0.0"
+  version: "1.0.1"
   category: upgrade-analysis
 ---
 
 # Frontend Dependency Upgrade Impact Analysis
 
-Produce an evidence-backed decision packet and validation plan — analysis only. The generator collects and renders; review heuristics before treating a report as authoritative. Exact upgrades (clear `from → to`) skip disposition choice but still need proceed/defer confirmation. All packages with `confirmation.status=ready` (open-target and exact-upgrade) are asked in the same wave; `switch:<track>` / `handle-parent` follow-ups open the next wave; `blocked` packages are never asked. Exit `7` / `needs_choice` means **ask the queue now**, not wait for the user to say “继续/放行”. Stage A ends only when `decision_status≠needs_choice`, the report is regenerated, and Agent review sets `analysis_status=complete`. `batch_implementation_gate=frozen` does not block that analysis endpoint; Stage B/C still require `ready` plus caller authorization.
+Produce an evidence-backed decision packet and validation plan — analysis only. The generator collects and renders; review heuristics before treating a report as authoritative.
 
 ## Boundaries
 
@@ -23,7 +23,11 @@ Produce an evidence-backed decision packet and validation plan — analysis only
 - Read-only Node/runtime probes are allowed. Runtime switching, Node installation, dependency installation, and project scripts require explicit implementation authorization.
 - Treat report generation as analysis only, never as implementation approval.
 - Do not create lifecycle/change records or redefine caller scope. The caller owns approvals and lifecycle state.
-- **Human Decision Interaction Gate:** If `decision_status=needs_choice`, do not end Stage A and do not stop after pasting the draft report. In the same turn, read queue phase (`evidence`/`choice`/`mixed`) and act: on `blocked` / `evidence`, gather evidence / clear blockers and regenerate (do not ask disposition/proceed); on `choice` / `mixed`, immediately ask **every** currently `ready` package verbatim in one wave (open-target options + exact-upgrade `proceed:pkg@version` / `defer` / `other`). Never ask `blocked` packages. After `switch:<track>`, ask the alternate-track question in the next wave; do not write switch to the decision file. `handle-parent` alone is not final — parent follow-ups are the next wave. Record finals in `--decision-file`, regenerate, then Agent-review to `analysis_status=complete` (`disposition-selected` / `proceed-selected` / `deferred`). Exit `7` = draft written + **next action is ask the queue**, not wait for release. If `batch_implementation_gate=frozen`, do not open implementation plans or execute — but still finish the analysis endpoint when decisions are recorded. Read `references/human-confirmation-gates.md`.
+- **Human Decision Interaction Gate (`references/human-confirmation-gates.md`):**
+  - Exit `7` / `decision_status=needs_choice` means draft written + **ask the queue now** in the same turn — never stop after pasting the draft or wait for “继续/放行”.
+  - Read queue phase (`evidence`/`choice`/`mixed`): on `blocked` / `evidence`, gather evidence to clear blockers and regenerate (never ask `blocked` packages); on `choice` / `mixed`, immediately ask **every** `confirmation.status=ready` package verbatim in the **same wave** (open-target options including exact `package@version` + `other`; exact-upgrade `proceed:pkg@version` / `defer` / `other`). Exact upgrades skip disposition choice only.
+  - `switch:<track>` and bare `handle-parent` are not final decisions — open the next wave for alternate-track or parent follow-ups; never write `switch` to `--decision-file`.
+  - Record final choices (`disposition-selected` / `proceed-selected` / `deferred`) in `--decision-file`, regenerate, Agent-review heuristics/upstream summaries, then regenerate once more with `--finalize-review` so the generator sets `analysis_status=complete`. `batch_implementation_gate=frozen` blocks Stage B/C (which require `ready` + caller authorization) but never blocks finishing this Stage A endpoint.
 
 ## Resolve scope and baseline
 
@@ -84,8 +88,7 @@ Read `references/target-discovery-and-removal.md` whenever `to` is absent or rem
 10. When the curated map has no entry, the emitted research checklist is mandatory work, not a suggestion: research candidates against the listed criteria (never download counts) and write the verdict back through `--analysis-evidence-file` per `references/analysis-evidence-schema.md`, alongside reviewed removal/runtime facts.
 11. Score the seven factors in `references/risk-model.md`, then derive regression scope, rollout controls, monitoring, and rollback triggers.
 12. Generate and validate the Markdown report. Review every incomplete or heuristic section. A full menu in the report is not a final disposition.
-13. Work the confirmation queue before claiming Stage A complete. On exit `7` / `needs_choice`, ask immediately in the same turn — never hand back a draft and wait for “放行”. Ask every currently `ready` package in one wave (open-target disposition options including exact `package@version` + `other`; exact-upgrade proceed/defer). Never ask `blocked` packages. `switch:<track>` is not a decision; after switch or `handle-parent`, open the next wave for the follow-up questions.
-14. Record final answers per `references/decision-record-schema.md`, regenerate, Agent-review heuristics/upstream summaries, then regenerate once more with `--finalize-review` so the generator sets `analysis_status=complete`. That is this skill’s endpoint. Only hand off to Stage B when `batch_implementation_gate=ready`. Confirmed selections are not implementation approval.
+13. Execute the **Human Decision Interaction Gate** above (`references/decision-record-schema.md` + `references/human-confirmation-gates.md`) until the queue is cleared and `--finalize-review` sets `analysis_status=complete`. Confirmed selections are not implementation approval; hand off to Stage B only when `batch_implementation_gate=ready`.
 
 Read `references/impact-analysis-method.md` for evidence priority, impact-chain mapping, and stopping conditions. Read only the relevant family in `references/package-categories.md`.
 
@@ -138,8 +141,7 @@ python <skill-dir>/scripts/generate_upgrade_report.py <project-root> \
   --change-dir openspec/changes/<id> \
   --offline
 
-# Large cross-major exact upgrades soft-cap the version interval by default;
-# pass --full-interval only when the caller needs every intermediate release.
+# Large cross-major exact upgrades (--full-interval only when every intermediate release is needed)
 python <skill-dir>/scripts/generate_upgrade_report.py <project-root> \
   --upgrade vue:2.6.10:3.5.13 \
   --output-dir <dir> \
@@ -158,13 +160,13 @@ Upstream uses `--network-workers` (default `6`) and a six-hour HTTP cache (`--no
 
 Unknown/mismatched baseline is fatal by default; `--allow-baseline-mismatch` only for a visibly blocked investigative draft. Baseline `mismatch`/`unknown` packages skip upstream network fetch unless that flag is set.
 
-**Implementation (outside this skill):** only after Stage A is complete, `batch_implementation_gate=ready`, and the caller explicitly authorizes install/scripts/runtime changes, use `scripts/run_with_compatible_node.py` with `--execute` plus the matching `--approve-*` flags. Hard rules (host-Node ban, lock-format freeze, restoration) live in `references/node-runtime-compatibility.md` — do not implement from this skill alone.
+**Implementation (outside this skill):** only after Stage A is complete, `batch_implementation_gate=ready`, and the caller explicitly authorizes install/scripts/runtime changes, use `"<skill-dir>/scripts/run_with_compatible_node.py"` with `--execute` plus the matching `--approve-*` flags. Hard rules (host-Node ban, lock-format freeze, restoration) live in `references/node-runtime-compatibility.md` — do not implement from this skill alone.
 
 ## Completion gate
 
 Before marking the analysis complete, verify:
 
-- `decision_status` is not `needs_choice`; open targets are `disposition-selected` and exact upgrades are `proceed-selected` or `deferred` via the decision file; the report was regenerated after the decision file write; Agent review then re-runs with `--finalize-review` so the generator sets `analysis_status=complete` (refused for `--offline`, `needs_choice`, `blocked`, or `option_status=missing`). **Never** claim complete without that finalized report; **never** treat exit `7` draft delivery as skill completion; do not open Stage B/C while `batch_implementation_gate=frozen` (`frozen` may remain after Stage A if Node/runtime blockers exist — that does not block the analysis endpoint);
+- the **Human Decision Interaction Gate** closed cleanly (`decision_status` ≠ `needs_choice`, report regenerated after `--decision-file`, and `--finalize-review` set `analysis_status=complete`; refused for `--offline`, `needs_choice`, `blocked`, or `option_status=missing` — never treat exit `7` draft delivery as completion, and never open Stage B/C while `batch_implementation_gate=frozen`);
 - baseline, lock type, workspace, and importer are confirmed (`importer_resolution=confirmed`; non-frontend roots stay blocked);
 - current host Node, project Node constraints, runtime manager availability, selected project runtime, execution readiness, and restoration plan are explicit;
 - contradictory project Node constraints remain blocked; missing managers/runtimes remain implementation blockers until explicitly installed; `unknown` Node status never treats host Node as the project runtime and hard-blocks project commands until an exact project Node is established;
