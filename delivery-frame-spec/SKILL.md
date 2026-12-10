@@ -8,7 +8,7 @@ description: >-
   需求边界, 规格闸门. Hands off to delivery-plan-tasks or delivery-execute-verify.
 metadata:
   author: zyjhandsome
-  version: "1.6.1"
+  version: "1.6.3"
   category: delivery
 ---
 

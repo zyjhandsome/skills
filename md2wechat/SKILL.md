@@ -8,7 +8,7 @@ description: >-
   or standalone lecture HTML (use md2html-lecture).
 metadata:
   author: zyjhandsome
-  version: "1.0.0"
+  version: "1.0.2"
   category: content-publishing
 ---
 

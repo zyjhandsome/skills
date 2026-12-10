@@ -18,7 +18,7 @@
 3. 把本阶段需要的语义操作解析到实际入口，写入 `capability_bindings.openspec`。
 4. 只执行已解析且与当前 route/gate 相符的操作。
 
-禁止为了探测而创建 change、修改工件或执行 archive。若第一次真实需要 OpenSpec 时发现仓库未初始化（`openspec: cli-only`），停止 mutation/gate，用 `family-contract.md` 固定三行报告，并提议已解析的 `initialize_repo`；用户拒绝则变更车道保持停止（只读除外）。
+禁止为了探测而创建 change、修改工件或执行 archive。若变更车道第一次真实需要 OpenSpec 时发现仓库未初始化（`openspec: cli-only`），停止 mutation/gate，用 `family-contract.md` 固定三行报告，并提议已解析的 `initialize_repo`；用户拒绝则变更车道保持停止（只读除外）。Explore 的只读 `inspect_change` 不属于这次停机：标真实 `cli-only` 或 `unavailable` 后继续地图，用户要求转入 Frame 时再按本段处理。
 
 ## 2. 语义操作
 

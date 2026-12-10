@@ -35,7 +35,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import process from "node:process";
 
 import { hashChange, normalizeRevision } from "./hash_change_artifacts.mjs";
-import { CURRENT_FAMILY_VERSION, validate } from "./validate_handoff.mjs";
+import { CURRENT_FAMILY_VERSION, deriveRepoRootFromChangeDir, validate } from "./validate_handoff.mjs";
 import { emptyGateBlock, parseGateRecord, upsertGateLine, GATE_START } from "./gate_record.mjs";
 
 import { checkChange, isRfc3339 } from "../../delivery-execute-verify/scripts/validate_delivery_change.mjs";
@@ -96,6 +96,7 @@ const STAGE_PAYLOAD_SKELETONS = {
       mode: "independent",
       independent_review: "required_pass",
       reviewer: null,
+      binds_to_revision: null,
       findings: [],
     },
     archive: { status: "deferred_to_openspec", reason: "execute-verify must not sync/archive" },
@@ -104,7 +105,8 @@ const STAGE_PAYLOAD_SKELETONS = {
 };
 
 const STAGE_PRESENTATION = {
-  "delivery-explore": ["探索·方向对齐", "定框·路由与需求边界", "请使用 delivery-frame-spec"],
+  // Non-transition skeleton. Fill the Frame prompt only after next_skill is delivery-frame-spec.
+  "delivery-explore": ["探索·方向对齐", "探索·等待方向选择", "end"],
   "delivery-frame-spec": ["定框", "技术设计与任务拆解", "请使用 delivery-plan-tasks"],
   // Fixed wording (R3 4.3): plan completion != tasks checked; checking belongs to Execute.
   "delivery-plan-tasks": [
@@ -159,9 +161,10 @@ function isDir(p) {
  * @param {string} stage
  * @param {string | null} changeDir
  * @param {string | null} previous
+ * @param {string | null} [repoRoot]
  * @returns {Record<string, any>}
  */
-export function buildHandoff(stage, changeDir, previous) {
+export function buildHandoff(stage, changeDir, previous, repoRoot = null) {
   const ts = nowRfc3339();
   const changeId = changeDir ? basename(resolve(changeDir)) : "<change-id>";
   /** @type {Record<string, any>} */
@@ -192,7 +195,7 @@ export function buildHandoff(stage, changeDir, previous) {
     generated_at: ts,
     stage,
     source_revision: {
-      repo_head: gitHead(changeDir ?? process.cwd()),
+      repo_head: gitHead(changeDir ?? repoRoot ?? process.cwd()),
       artifact_revision: computeRevision(changeDir),
       revision_algo: 2,
       state_observed_at: ts,
@@ -214,7 +217,10 @@ export function buildHandoff(stage, changeDir, previous) {
     next_skill: null,
     next_action: null,
     required_inputs: [],
-    stop_condition: "<草稿：填写当前真实停止条件；允许转换时清空并设置 next_skill/next_action>",
+    stop_condition:
+      stage === "delivery-explore"
+        ? "方向尚未选定，等待用户选择"
+        : "<草稿：填写当前真实停止条件；允许转换时清空并设置 next_skill/next_action>",
     stage_payload: structuredClone(
       STAGE_PAYLOAD_SKELETONS[/** @type {keyof typeof STAGE_PAYLOAD_SKELETONS} */ (stage)]
     ),
@@ -270,19 +276,24 @@ function emit(obj, out) {
 }
 
 /**
- * @param {{stage: string, changeDir: string | null, previous: string | null, out: string | null}} args
+ * @param {{stage: string, changeDir: string | null, repoRoot: string | null, previous: string | null, out: string | null}} args
  */
 function cmdNewHandoff(args) {
   const changeDir = args.changeDir ? resolve(args.changeDir) : null;
+  const repoRoot = args.repoRoot ? resolve(args.repoRoot) : null;
   if (changeDir && !isDir(changeDir)) {
     console.error(`ERROR: change dir does not exist: ${changeDir}`);
+    return 2;
+  }
+  if (repoRoot && !isDir(repoRoot)) {
+    console.error(`ERROR: repo root does not exist: ${repoRoot}`);
     return 2;
   }
   if (args.stage !== "delivery-explore" && changeDir === null) {
     console.error("ERROR: --change-dir is required for every stage except delivery-explore");
     return 2;
   }
-  const handoff = buildHandoff(args.stage, changeDir, args.previous);
+  const handoff = buildHandoff(args.stage, changeDir, args.previous, repoRoot);
   const errors = validate(handoff, "hard");
   if (errors.length) {
     for (const error of errors) console.error(`ERROR (skeleton invalid — scaffold bug): ${error}`);
@@ -530,7 +541,8 @@ function cmdRecordGate(args) {
 }
 
 /**
- * @param {{changeDir: string, reviewStatus: string, reviewer: string | null, evidence: string[],
+ * @param {{changeDir: string, repoRoot: string | null, reviewStatus: string, reviewMode: string,
+ *          reviewer: string | null, acceptedWarnings: string[], evidence: string[],
  *          specCoherence: string, approvedBy: string | null, previous: string | null,
  *          nextAction: string | null, out: string | null, visualRequired: boolean,
  *          visualReport: string | null, expectedVisualRevision: string | null,
@@ -542,6 +554,7 @@ function cmdCloseOut(args) {
     console.error(`ERROR: change dir does not exist: ${changeDir}`);
     return 2;
   }
+  const effectiveRepoRoot = args.repoRoot ? resolve(args.repoRoot) : deriveRepoRootFromChangeDir(changeDir);
   const proposalPath = join(changeDir, "proposal.md");
   let impl = null;
   if (existsSync(proposalPath)) {
@@ -560,15 +573,22 @@ function cmdCloseOut(args) {
 
   // 1. Machine checks on tasks/verification (the R3 rework hotspot).
   const checked = checkChange(changeDir, {
-    claimVerified: true, visualRequired: args.visualRequired, visualReport: args.visualReport,
+    repoRoot: effectiveRepoRoot,
+    claimVerified: true,
+    visualRequired: args.visualRequired,
+    visualReport: args.visualReport,
     expectedVisualRevision: args.expectedVisualRevision,
     requiredStateIds: (args.requiredStateIds ?? "").split(",").map((id) => id.trim()).filter(Boolean),
     summaries: args.evidence,
+    expectedReviewStatus: args.reviewStatus,
+    expectedSpecCoherence: args.specCoherence,
   });
   if (checked.errors.length) {
     for (const error of checked.errors) console.error("close-out blocked: " + error);
     return 1;
   }
+
+  const validateOpts = { repoRoot: effectiveRepoRoot ?? process.cwd(), changeDir };
 
   // 2. Verified execute handoff draft.
   let previous = args.previous;
@@ -576,7 +596,7 @@ function cmdCloseOut(args) {
   if (previous === null && existsSync(persisted)) {
     try {
       const last = JSON.parse(readFileSync(persisted, "utf8"));
-      const issues = validate(last, "hard");
+      const issues = validate(last, "hard", validateOpts);
       if (issues.length || last.state_source.anchor !== changeAnchor(changeDir) ||
           normalizeRevision(last.source_revision.artifact_revision) !== currentRevision) {
         throw new Error(issues[0] ?? "the saved handoff points to a different change or revision");
@@ -598,17 +618,39 @@ function cmdCloseOut(args) {
   payload.fresh_verification_evidence = [...new Set([...checked.evidence, ...args.evidence])];
   payload.visual_evidence = checked.visualEvidence;
   payload.spec_coherence = args.specCoherence;
-  Object.assign(payload.code_review, {
-    status: args.reviewStatus,
-    reviewer: args.reviewer,
-  });
+  if (args.reviewMode === "self_fresh_context") {
+    Object.assign(payload.code_review, {
+      status: args.reviewStatus,
+      mode: "self_fresh_context",
+      independent_review: "low_accepted",
+      reviewer: null,
+      accepted_by: args.approvedBy,
+      binds_to_revision: revision,
+    });
+  } else {
+    Object.assign(payload.code_review, {
+      status: args.reviewStatus,
+      mode: "independent",
+      independent_review: args.reviewStatus === "warn" ? "required_warn_accepted" : "required_pass",
+      reviewer: args.reviewer,
+      binds_to_revision: revision,
+    });
+  }
+  const hasWarn = args.reviewStatus === "warn" || args.specCoherence === "warn";
+  const acceptedWarnings = args.acceptedWarnings;
+  const reviewLabel =
+    args.reviewMode === "self_fresh_context"
+      ? `低风险自审（已由 ${args.approvedBy ?? "user"} 接受）`
+      : `独立审查（${args.reviewer ?? "independent reviewer"}）`;
+  const warnSuffix = acceptedWarnings.length ? `；已接受警告：${acceptedWarnings.join(", ")}` : "";
   Object.assign(handoff.gate_status, {
-    status: "pass",
-    summary: `新鲜验证 + 独立审查（${args.reviewer ?? "independent reviewer"}）通过；归档移交 OpenSpec`,
+    status: hasWarn ? "warn" : "pass",
+    summary: `新鲜验证 + ${reviewLabel}${hasWarn ? "含已接受警告通过" : "通过"}${warnSuffix}；归档移交 OpenSpec`,
     evidence: [...payload.fresh_verification_evidence],
     approved_by: args.approvedBy,
     approved_at: args.approvedBy ? nowRfc3339() : null,
     binds_to_revision: args.approvedBy ? revision : null,
+    accepted_warning_ids: acceptedWarnings,
   });
   const nextAction = args.nextAction ?? `openspec archive ${basename(changeDir)}`;
   handoff.next_action = nextAction;
@@ -616,7 +658,7 @@ function cmdCloseOut(args) {
   handoff.presentation.summary = "verified；归档移交 OpenSpec（本技能不执行 archive）";
   handoff.presentation.continue_prompt = nextAction;
 
-  const errors = validate(handoff, "hard");
+  const errors = validate(handoff, "hard", validateOpts);
   if (errors.length) {
     for (const error of errors) console.error(`ERROR: ${error}`);
     console.error(
@@ -672,13 +714,14 @@ function parseOptions(argv, spec, arrays = new Set(), booleans = new Set()) {
 const USAGE = `usage: node delivery_scaffold.mjs <command> [options]
 
 commands:
-  new-handoff <stage> [--change-dir <dir>] [--previous <id>] [--out <file>]
+  new-handoff <stage> [--change-dir <dir>] [--repo-root <dir>] [--previous <id>] [--out <file>]
       generate a delivery-handoff/v1 skeleton (stage: ${STAGES.join(" | ")})
   quick-pack --change-dir <dir> --capability <cap> --goal <text> --impact <text> [--requirement <text>] [--skip-specs]
       scaffold a Quick/Debug-Low lightweight change
   record-gate --change-dir <dir> (--init | --gate <spec|impl> (--approved-by <who> | --not-applicable <reason>) [--accepted-warnings <csv>] [--note <text>] [--expected-revision <revision>] [--approved-at <RFC3339>])
       write the proposal gate-record block without moving artifact_revision
-  close-out --change-dir <dir> --review-status <pass|warn> [--reviewer <id>] [--evidence <line>]...
+  close-out --change-dir <dir> --review-status <pass|warn> [--review-mode <independent|self_fresh_context>] [--reviewer <id>]
+            [--accepted-warnings <csv>] [--repo-root <dir>] [--evidence <line>]...
             [--spec-coherence <pass|warn>] [--approved-by <who>] [--previous <id>]
             [--visual-required <yes|no>] [--visual-report <path>]
             [--expected-visual-revision <assertion>] [--required-state-ids <additional-ids>] [--next-action <op>] [--out <file>]
@@ -694,6 +737,7 @@ function main() {
   if (command === "new-handoff") {
     const { opts, positional, error } = parseOptions(rest, {
       "--change-dir": "changeDir",
+      "--repo-root": "repoRoot",
       "--previous": "previous",
       "--out": "out",
     });
@@ -708,6 +752,7 @@ function main() {
     return cmdNewHandoff({
       stage: positional[0],
       changeDir: opts.changeDir ?? null,
+      repoRoot: opts.repoRoot ?? null,
       previous: opts.previous ?? null,
       out: opts.out ?? null,
     });
@@ -790,8 +835,11 @@ function main() {
       rest,
       {
         "--change-dir": "changeDir",
+        "--repo-root": "repoRoot",
         "--review-status": "reviewStatus",
+        "--review-mode": "reviewMode",
         "--reviewer": "reviewer",
+        "--accepted-warnings": "acceptedWarnings",
         "--evidence": "evidence",
         "--spec-coherence": "specCoherence",
         "--approved-by": "approvedBy",
@@ -817,6 +865,10 @@ function main() {
       console.error("ERROR: close-out requires --review-status pass|warn");
       return 2;
     }
+    if (opts.reviewMode !== undefined && !["independent", "self_fresh_context"].includes(opts.reviewMode)) {
+      console.error("ERROR: --review-mode must be independent or self_fresh_context");
+      return 2;
+    }
     if (opts.specCoherence !== undefined && !["pass", "warn"].includes(opts.specCoherence)) {
       console.error("ERROR: --spec-coherence must be pass or warn");
       return 2;
@@ -826,10 +878,16 @@ function main() {
       return 2;
     }
     const visualRequired = opts.visualRequired === "yes";
+    const acceptedWarnings = opts.acceptedWarnings
+      ? String(opts.acceptedWarnings).split(",").map((id) => id.trim()).filter(Boolean)
+      : [];
     return cmdCloseOut({
       changeDir: opts.changeDir,
+      repoRoot: opts.repoRoot ?? null,
       reviewStatus: opts.reviewStatus,
+      reviewMode: opts.reviewMode ?? "independent",
       reviewer: opts.reviewer ?? null,
+      acceptedWarnings,
       evidence: opts.evidence ?? [],
       specCoherence: opts.specCoherence ?? "pass",
       approvedBy: opts.approvedBy ?? null,

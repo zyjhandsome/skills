@@ -10,7 +10,7 @@ description: >-
   (md2html-lecture / md2wechat).
 metadata:
   author: zyjhandsome
-  version: "5.53"
+  version: "5.53.2"
   category: content-publishing
 ---
 

@@ -147,6 +147,8 @@ function main() {
     });
     explore.next_skill = "delivery-frame-spec";
     explore.stop_condition = "";
+    explore.presentation.to_task = "定框·路由与需求边界";
+    explore.presentation.continue_prompt = "请使用 delivery-frame-spec";
     mustPass("explore: selected direction transitions to frame", explore);
 
     // ---- Stage 2: frame (Standard, no design yet) -----------------------------

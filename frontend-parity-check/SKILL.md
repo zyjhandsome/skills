@@ -9,7 +9,7 @@ description: >-
   real-device checks.
 metadata:
   author: zyjhandsome
-  version: "1.0.1"
+  version: "1.0.3"
   category: parity-qa
 ---
 

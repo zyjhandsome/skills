@@ -91,10 +91,10 @@
 "presentation": { "from_task": "探索·方向对齐", "to_task": "定框·路由与需求边界", "continue_prompt": "请使用 delivery-frame-spec", "...": "..." }
 ```
 
-- `direction_alignment: selected` 时才可 `next_skill: delivery-frame-spec`；`needs_choice` / 仅建议结束时两者皆 `null` 并写真实 `stop_condition`。
-- 状态源恒为 `none`：**本 handoff 输出之前禁止调用 OpenSpec `create_change` / 写入 `openspec/changes/`**。
-- `risk_signal` 仅是 Frame 的路由线索；Frame 必须基于新鲜证据重新定级。
-- Explore handoff 不落盘（无 change）。
+- `direction_alignment: selected` 且硬前提标称、用户继续定框时，才可 `next_skill: delivery-frame-spec`（`stop_condition: ""`，`continue_prompt` 写明 `delivery-frame-spec`）；若用户已选方向但明确仅需建议，或因 `openspec` 未初始化无法进入 Frame，则保持 `direction_alignment: selected`、`next_skill: null`，写明真实 `stop_condition`，并将 `presentation.continue_prompt` 设为 `end` 或恢复提示（不得仍写「请使用 delivery-frame-spec」）。`needs_choice` 不可转换（`next_skill: null` + 真实 `stop_condition`）；`next_action` 恒为 `null`。`new-handoff delivery-explore` 的骨架就是这种等待态：`needs_choice`、`continue_prompt: end`，不要把骨架原样当成转入 Frame。
+- 状态源恒为 `none`、`artifact_revision` 恒为 `null`、`gate_status.status` 恒为 `n/a`：**本 handoff 输出之前禁止调用 OpenSpec `create_change` / 写入 `openspec/changes/`**。
+- `risk_signal` 与 `quality_signals` 仅是给 Frame 的非权威线索；Frame 必须基于新鲜代码/配置证据重新定级与重算质量画像。
+- Explore handoff 默认在对话中内联输出、不写入 `openspec/changes/`（尚无 change）；仅当用户显式指定临时保存路径时可另存副本。
 
 ## Frame 差异块
 
@@ -172,6 +172,7 @@
     "mode": "independent",
     "independent_review": "<required_pass|required_warn_accepted>",
     "reviewer": "<subagent-id|human>",
+    "binds_to_revision": "sha256:<hex>",
     "findings": []
   },
   "archive": { "status": "deferred_to_openspec", "reason": "execute-verify must not sync/archive" },

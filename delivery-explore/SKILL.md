@@ -1,38 +1,41 @@
 ---
 name: delivery-explore
 description: >-
-  Explore open product directions, feature ideas, and opportunity or tradeoff
-  maps grounded in codebase evidence before committing to a change. Use for
-  交付探索, 方向选型, 机会地图, 权衡地图, “还想加啥 / what's missing”, or “基于代码看看还能做什么”.
-  Does not approve specs or implement code; hands off only to delivery-frame-spec.
+  Explore open product directions, feature ideas, and implementation or tradeoff
+  options grounded in codebase evidence when the target change is not yet locked.
+  Use for 交付探索, 方向选型, 方案路线摸底, 机会地图, 权衡地图, “还想加啥 / what's missing”,
+  or “基于代码看看还能做什么 / 比较几种方向”. Not for concrete change framing
+  (use delivery-frame-spec) or pure read-only codebase Q&A; hands off only to
+  delivery-frame-spec.
 metadata:
   author: zyjhandsome
-  version: "1.6.1"
+  version: "1.6.3"
   category: delivery
 ---
 
 # Delivery Explore
 
-Shared family protocol: `../delivery-frame-spec/references/family-contract.md`. Handoff schema and template: `../delivery-frame-spec/references/handoff-contract.md` + `../delivery-frame-spec/references/handoff-template.md` (Explore block). Question protocol: `../delivery-frame-spec/references/batch-clarification.md`.
+Shared family protocol: `../delivery-frame-spec/references/family-contract.md`. Handoff schema and template: `../delivery-frame-spec/references/handoff-contract.md` + `../delivery-frame-spec/references/handoff-template.md` (Explore block). Question protocol: `../delivery-frame-spec/references/batch-clarification.md`. OpenSpec read-only lookup: `../delivery-frame-spec/references/openspec-adapter.md`.
 
 ## Stage load card
 
 | When | Read |
 |---|---|
-| Always | This file; `family-contract.md` (hard/soft prereqs + chain relay) |
-| Before asking | `batch-clarification.md` |
-| Before handoff | `handoff-contract.md` + `handoff-template.md` (Explore block); validate via `validate_handoff.mjs` |
+| Always | This file; `../delivery-frame-spec/references/family-contract.md` (skip re-reading files already in current session context) |
 | Output shape | `references/explore-output-template.md` |
+| OpenSpec context lookup | `../delivery-frame-spec/references/openspec-adapter.md` (`inspect_change` read-only) |
+| Before asking user | `../delivery-frame-spec/references/batch-clarification.md` (direction forks only; skip 6-axis change-lane sweep) |
+| On stage exit (handoff) | `../delivery-frame-spec/references/handoff-contract.md` + `../delivery-frame-spec/references/handoff-template.md` (Explore block); scaffold via `../delivery-frame-spec/scripts/delivery_scaffold.mjs`, validate via `../delivery-frame-spec/scripts/validate_handoff.mjs` |
 | Superpowers missing | `../delivery-frame-spec/references/method-discipline-inline.md` |
-| Skip by default | plan/execute SKILL bodies; `structured-presentation-adapter.md` |
+| Skip by default | frame/plan/execute SKILL bodies until transition; `../delivery-frame-spec/references/structured-presentation-adapter.md` |
 
 ## Iron Rules
 
-1. No implementation code; no formal OpenSpec delivery state; the map is never an approved spec.
-2. Memory-first evidence; bind claims to paths/symbols/clusters.
-3. Next skill only: `delivery-frame-spec` (or end). Never hand off to plan or execute.
-4. Stage end: emit one complete `delivery-handoff/v1` object (including end states), validate it. When a transition is allowed, follow the chain relay rule (`family-contract.md` section 1), including 会话停点覆盖: if the caller required this session to end after the current stage, persist the handoff and stop; otherwise, if the host can load skill files directly (e.g. Claude Code / Cursor), read `delivery-frame-spec/SKILL.md` and continue in the same session; only when the host cannot, tell the user「请使用 delivery-frame-spec」.
-5. Hard prerequisites for this stage: **Codebase Memory MCP** (evidence). OpenSpec is read-only context only — if unavailable, advice-only end is allowed (`next_skill: null`), but transition to frame requires `openspec: initialized`. **SubAgent is not required.** Superpowers is soft: if missing, use `method-discipline-inline.md` and set `superpowers: missing` or `inline`. On Memory (or transition-blocking OpenSpec) runtime failure, stop and report per `family-contract.md` — no degraded exploration mode.
+1. No implementation code; no formal OpenSpec delivery state (`state_source.kind: none`, `artifact_revision: null`, `gate_status.status: n/a`); the map is never an approved spec.
+2. Memory-first evidence; bind every selected or recommended direction to concrete paths/symbols/clusters (`code_anchors`).
+3. Next skill only: `delivery-frame-spec` (or `null` when ending); `next_action` is always `null`. Never hand off to plan or execute.
+4. Stage exit: emit and validate one complete `delivery-handoff/v1` object **once when leaving explore** (do not emit intermediate JSON on mid-stage turns while waiting for the user's choice). Default delivery is inline in conversation — never write under `openspec/changes/`; write a copy only if the user explicitly names a save path. When `direction_alignment: selected` and transition is allowed (`memory: ok`, `openspec: initialized`, user wants framing), follow the chain relay rule (`family-contract.md` section 1), including 会话停点覆盖: if the caller required this session to end after the current stage, emit the validated handoff (`next_skill: "delivery-frame-spec"`, optional user-named copy) and stop so the next session can enter Frame; otherwise, if the host can load skill files directly (e.g. Claude Code / Cursor), read `../delivery-frame-spec/SKILL.md` and continue in the same session; only when the host cannot, tell the user「请使用 delivery-frame-spec」.
+5. Hard prerequisites for this stage: **Codebase Memory MCP** (evidence). OpenSpec is read-only context only — if `cli-only` or `unavailable`, do **not** abort exploration early: complete the map and allow advice-only end (`next_skill: null`), but transition to `delivery-frame-spec` requires `openspec: initialized`. **SubAgent is not required.** Superpowers is soft: if missing, use `method-discipline-inline.md` and set `superpowers: missing` or `inline`. On Memory runtime failure (or when the user asks to transition to Frame while OpenSpec is not `initialized`), stop and report per `family-contract.md` — no degraded exploration mode.
 
 ### Runtime failure report (Chinese, fixed 3 lines)
 
@@ -63,15 +66,21 @@ Use this skill for open-ended ideation, opportunity mapping, “还想加啥功�
 
 ## Start Here
 
-1. Identify project root and the exploration prompt.
-2. Recover context: relevant OpenSpec changes (read-only), recent commits, README/product docs — only enough to orient.
-3. Run Memory-first evidence gathering.
+`<skill-dir>` below is the absolute directory containing this `SKILL.md`.
+
+1. Identify `<project-root>` and the exploration prompt.
+2. Run Memory-first evidence gathering (`get_architecture` → targeted `search_graph` / `query_graph` / `trace_path` / `get_code_snippet`). On Memory failure, stop with the 3-line report.
+3. Recover read-only context: active OpenSpec changes and main specs (via `../delivery-frame-spec/references/openspec-adapter.md` `inspect_change`), recent commits, and README/product docs — only enough to orient. If OpenSpec is uninitialized (`cli-only`) or `unavailable`, note that existing OpenSpec changes were not checked, record the real status in `capability_snapshot.openspec`, and continue building the map.
 4. Separate **Fact / Inference / Decision** on every material claim.
-5. Produce an exploration map (Output Contract below).
-6. Help the user select or refine **one** candidate direction.
+5. Produce an exploration map (Output Contract below): for each competitive direction state primary benefit, evidence anchor, blast radius, adoption cost/prerequisite, and what condition would change the recommendation.
+6. Help the user select or refine **one** candidate direction (ask only direction-changing questions; wait for user answer before loading handoff docs).
 7. Run the **Direction Alignment Exit Check**.
-8. Emit + validate the explore handoff. Only after this handoff may framing create an OpenSpec change.
-9. Hand off to `delivery-frame-spec`, or end if they only wanted advice.
+8. At stage exit, generate the skeleton from the target repository and backfill actual observed fields (`capability_snapshot`, `capability_bindings`, `stage_payload`, `stop_condition`, and `presentation`):
+   ```bash
+   node "<skill-dir>/../delivery-frame-spec/scripts/delivery_scaffold.mjs" new-handoff delivery-explore --repo-root "<project-root>"
+   node "<skill-dir>/../delivery-frame-spec/scripts/validate_handoff.mjs" - --repo-root "<project-root>"
+   ```
+9. Hand off to `delivery-frame-spec` (reusing already-loaded shared docs in same-session relay while re-verifying working-tree dirty state and Memory index freshness), or end cleanly (`next_skill: null`, concrete `stop_condition`, `presentation.continue_prompt: "end"` or recovery prompt) if they only wanted advice or OpenSpec is not initialized.
 
 ## Stance
 
@@ -87,14 +96,14 @@ Before handing a selected direction to `delivery-frame-spec`, verify:
 - every unresolved fork that could change the chosen direction is decided (independent forks via batch clarification);
 - `non_goals` captures known boundaries, or says which boundaries remain for framing;
 - evidence-findable gaps were investigated; remaining uncertainty is listed under `unknowns` without inventing decisions;
-- `direction_alignment` is `selected`. If a direction-changing fork remains → `needs_choice`, stay in explore and open the next wave; if the user only wanted advice → end without framing.
+- `direction_alignment` is `selected` once a single direction is chosen (with concrete `chosen_direction` and non-empty `code_anchors`). If a direction-changing fork remains → `needs_choice`, stay in explore and open the next clarification wave without emitting a handoff JSON yet; if the user only wanted advice (or stops before initializing OpenSpec) after choosing a direction → keep `direction_alignment: selected`, set `next_skill: null`, record a concrete `stop_condition`, and set `presentation.continue_prompt` to `end` (or the recovery prompt) rather than「请使用 delivery-frame-spec」.
 - directions that touch user-visible UI, performance, or compatibility surfaces pass evidence-backed `quality_signals` as hints; Explore never sets the final quality profile.
 
 This is candidate-direction alignment, not specification approval. Do not ask frame-owned scope/acceptance/irreversible questions merely to look complete; pass them as `unknowns`.
 
 ## Output Contract
 
-Default: keep the map **inline** in the conversation (structure: `references/explore-output-template.md`, Chinese). Key sections: 探索结论 / 方向清单（证据 + 影响面 + 风险信号）/ 非目标 / 未知项 / 推荐（首选 + 备选）.
+Default: keep the map **inline** in the conversation (structure: `references/explore-output-template.md`, Chinese). Key sections: 探索结论 / 方向清单（主要收益、证据、影响面、采用代价或前提、改变推荐的条件、风险信号）/ 非目标 / 质量线索 / 未知项 / 推荐（首选 + 备选）.
 
 Rules:
 
@@ -110,7 +119,7 @@ Explore asks “what *might* we do?” with an informal inline map; frame asks �
 
 ## Handoff
 
-Follow the shared contract and template (Explore block). `next_skill: delivery-frame-spec` only when `direction_alignment: selected`; `needs_choice` is not a handoff state. Explore handoffs are not persisted to disk (no change exists yet).
+Follow `../delivery-frame-spec/references/handoff-contract.md` and `../delivery-frame-spec/references/handoff-template.md` (Explore block). `next_skill: delivery-frame-spec` requires `direction_alignment: selected`, nominal `memory: ok` + `openspec: initialized`, and `stop_condition: ""`. Advice-only or OpenSpec-uninitialized exits keep `direction_alignment: selected` (when chosen) or `needs_choice` (when unchosen) with `next_skill: null`, concrete `stop_condition`, and non-forwarding `presentation.continue_prompt`. Explore handoffs are inline by default (copy to disk only at a user-specified disposable path, never `openspec/changes/`).
 
 ## Red Flags
 

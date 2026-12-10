@@ -17,6 +17,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import process from "node:process";
 import { parseGateRecord } from "../../delivery-frame-spec/scripts/gate_record.mjs";
 import { CHECKBOX_LINE, hashChange, normalizeRevision } from "../../delivery-frame-spec/scripts/hash_change_artifacts.mjs";
+import { deriveRepoRootFromChangeDir } from "../../delivery-frame-spec/scripts/validate_handoff.mjs";
 
 export const TASK_START = /^- \[(?<status>[^\]\s]| )\] .+$/m;
 // Field labels below are STABLE MACHINE ANCHORS shared with the Chinese/English templates
@@ -322,6 +323,132 @@ function verificationChecks(tasks, verification, summaries, errors, approvedAt) 
     if (gate && !/^(是|通过|pass(?:ed)?|yes)$/i.test(gate[2])) errors.push("unresolved final gate: " + gate[1]);
   }
   return evidence;
+}
+
+const FINAL_GATE_LABELS = {
+  "运行/静态检查": "运行/静态检查",
+  "runtime/static checks": "运行/静态检查",
+  "规格核对": "规格核对",
+  "spec coherence": "规格核对",
+  "代码审查": "代码审查",
+  "code review": "代码审查",
+  "g9 视觉证据": "G9 视觉证据",
+  "g9 visual evidence": "G9 视觉证据",
+  "是否达到已验证": "是否达到已验证",
+  "verified": "是否达到已验证",
+  "openspec 归档": "OpenSpec 归档",
+  "openspec archive": "OpenSpec 归档",
+};
+
+/**
+ * Validate final gate summary lines and ensure summary claims do not contradict
+ * detailed verification sections or close-out arguments.
+ * @param {string} rawVerification
+ * @param {{visualRequired: boolean, expectedSpecCoherence?: string|null, expectedReviewStatus?: string|null}} gateOpts
+ * @param {string[]} errors
+ */
+function checkVerificationGates(rawVerification, gateOpts, errors) {
+  const text = markdownContent(rawVerification);
+  const seen = new Set();
+  const isPositive = (/** @type {string} */ v) => /^(?:是|通过|pass(?:ed)?|yes)$/i.test(v);
+  const isAcceptedWarn = (/** @type {string} */ v, /** @type {boolean} */ callerWarn) =>
+    /^(?:warn(?:_accepted)?|警告(?:已接受)?|通过[（(]含已接受警告[）)])$/i.test(v) ||
+    (callerWarn && /^(?:warn(?:ing)?|警告)(?:$|\s|[（(])/i.test(v));
+
+  for (const line of text.split(/\r?\n/)) {
+    const match = line.match(
+      /^\s*-\s*(运行\/静态检查|Runtime\/static checks|规格核对|Spec coherence|代码审查|Code review|G9 视觉证据|G9 Visual Evidence|是否达到已验证|Verified|OpenSpec 归档|OpenSpec archive)\s*[:：]\s*(.+?)\s*$/i
+    );
+    if (!match) continue;
+    const canonical = FINAL_GATE_LABELS[match[1].toLowerCase()];
+    const val = stripBackticks(match[2]);
+    seen.add(canonical);
+
+    if (canonical === "运行/静态检查" || canonical === "是否达到已验证") {
+      // Running/static and verified are also checked in verificationChecks; keep idempotent.
+      if (!isPositive(val) && !errors.includes("unresolved final gate: " + canonical)) {
+        errors.push("unresolved final gate: " + canonical);
+      }
+    } else if (canonical === "规格核对") {
+      const pass = isPositive(val);
+      const warn = isAcceptedWarn(val, gateOpts.expectedSpecCoherence === "warn");
+      if (gateOpts.expectedSpecCoherence === "pass" && !pass) {
+        errors.push("unresolved final gate: 规格核对");
+      } else if (gateOpts.expectedSpecCoherence === "warn" && !warn) {
+        errors.push("unresolved final gate: 规格核对");
+      } else if (!pass && !warn) {
+        errors.push("unresolved final gate: 规格核对");
+      }
+    } else if (canonical === "代码审查") {
+      const pass = isPositive(val);
+      const warn = isAcceptedWarn(val, gateOpts.expectedReviewStatus === "warn");
+      if (gateOpts.expectedReviewStatus === "pass" && !pass) {
+        errors.push("unresolved final gate: 代码审查");
+      } else if (gateOpts.expectedReviewStatus === "warn" && !warn) {
+        errors.push("unresolved final gate: 代码审查");
+      } else if (!pass && !warn) {
+        errors.push("unresolved final gate: 代码审查");
+      }
+    } else if (canonical === "G9 视觉证据") {
+      const pass = isPositive(val);
+      const na = /^(?:不适用|not_required|n\/?a)$/i.test(val);
+      if (gateOpts.visualRequired ? !pass : (!pass && !na)) {
+        errors.push("unresolved final gate: G9 视觉证据");
+      }
+    } else if (canonical === "OpenSpec 归档") {
+      if (val.includes("/") || !/^(?:deferred_to_openspec(?:\s*[（(][^）)\n]*[）)])?|not_applicable|不适用)$/i.test(val)) {
+        errors.push("unresolved final gate: OpenSpec 归档");
+      }
+    }
+  }
+
+  const hasFinalGateHeading = /^##[ \t]+(?:最终闸门|Final gate)[ \t]*\r?$/im.test(text);
+  const hasTemplateSections =
+    /^##[ \t]+(?:范围与状态|需求验证|视觉证据|规格一致性|代码审查|降级项与残余风险|资产回写)(?:[ \t（(].*)?\r?$/im.test(text);
+
+  if (hasTemplateSections && !hasFinalGateHeading) {
+    errors.push("verification report missing ## 最终闸门 section");
+  }
+  if (hasFinalGateHeading) {
+    const requiredGates = ["运行/静态检查", "规格核对", "代码审查", "是否达到已验证"];
+    if (gateOpts.visualRequired) requiredGates.push("G9 视觉证据");
+    for (const gateName of requiredGates) {
+      if (!seen.has(gateName)) errors.push("missing final gate line: " + gateName);
+    }
+  }
+
+  // Cross-check detailed sections when present so summary cannot mask open blockers/failures.
+  const reviewBlockers = text.split(/^###[ \t]+(?:阻塞项|Blockers?)[ \t]*\r?$/im)[1]?.split(/^#{1,3}[ \t]/m)[0];
+  if (reviewBlockers !== undefined) {
+    const blockerLines = reviewBlockers
+      .split(/\r?\n/)
+      .map((line) => stripBackticks(line.replace(/^\s*[-*+]\s*/, "")).trim())
+      .filter(Boolean);
+    if (blockerLines.some((line) => !/^(?:无|none|n\/?a|0|无阻塞项)$/i.test(line))) {
+      errors.push("unresolved code review blockers in verification.md");
+    }
+  }
+
+  const reqSection = text.split(/^##[ \t]+(?:需求验证|Requirement verification)[ \t]*\r?$/im)[1]?.split(/^#{1,2}[ \t]/m)[0];
+  if (reqSection) {
+    for (const row of tableRows(reqSection, "result", errors, { "结果": "result", "需求/场景": "scenario" })) {
+      if (!row.result || isPlaceholder(row.result) || !resultMatches(row.result)) {
+        errors.push("unresolved requirement verification result for " + (row.scenario || "(row)"));
+      }
+    }
+  }
+
+  const specSection = text.split(/^##[ \t]+(?:规格一致性|Spec coherence)[ \t]*\r?$/im)[1]?.split(/^#{1,2}[ \t]/m)[0];
+  if (specSection) {
+    for (const line of specSection.split(/\r?\n/)) {
+      const m = line.match(/^\s*-\s*(完整性|正确性|一致性)\s*[:：]\s*(.*)\s*$/);
+      if (!m) continue;
+      const v = stripBackticks(m[2]);
+      if (!v || isPlaceholder(v) || /(?:^|[\s/，,;；])(?:失败|未通过|fail(?:ed)?|block(?:ed)?)(?:$|[\s/，,;；])/i.test(v)) {
+        errors.push("unresolved spec coherence check: " + m[1]);
+      }
+    }
+  }
 }
 
 /** The approved proposal and Plan (Quick uses tasks.md) determine G9's minimum coverage. */
@@ -711,10 +838,10 @@ export function checkChange(changeDir, opts) {
     }
   }
 
-  if (opts.repoRoot) {
-    const repoRoot = resolve(opts.repoRoot);
+  const effectiveRepoRoot = opts.repoRoot ? resolve(opts.repoRoot) : deriveRepoRootFromChangeDir(changeDir);
+  if (effectiveRepoRoot) {
     for (const name of ["brief.md", "workflow-state.yaml"]) {
-      const candidate = join(repoRoot, name);
+      const candidate = join(effectiveRepoRoot, name);
       if (existsSync(candidate)) {
         errors.push(`possible competing root state source: ${candidate}`);
       }
@@ -723,6 +850,7 @@ export function checkChange(changeDir, opts) {
 
   const proposal = join(changeDir, "proposal.md");
   const impl = opts.claimVerified && isFile(proposal) ? parseGateRecord(readFileSync(proposal, "utf8")).impl : null;
+  let verificationText = null;
   if (opts.claimVerified) {
     const incomplete = blocks
       .map(({ status }, index) => ({ status, number: index + 1 }))
@@ -742,8 +870,8 @@ export function checkChange(changeDir, opts) {
     if (!isFile(verificationPath)) {
       errors.push(`verification artifact missing: ${verificationPath}`);
     } else {
-      const verification = readFileSync(verificationPath, "utf-8");
-      evidence = verificationChecks(tasksText, verification, opts.summaries ?? [], errors, impl?.approvedAt);
+      verificationText = readFileSync(verificationPath, "utf-8");
+      evidence = verificationChecks(tasksText, verificationText, opts.summaries ?? [], errors, impl?.approvedAt);
     }
   }
 
@@ -768,14 +896,27 @@ export function checkChange(changeDir, opts) {
         }
         revision = approved;
       }
-      if (!isFile(path)) errors.push("G9 visual report missing: " + path);
-      else errors.push(...validateVisualEvidence(readFileSync(path, "utf8"), revision ?? "", {
+      const visualErrors = [];
+      if (!isFile(path)) visualErrors.push("G9 visual report missing: " + path);
+      else visualErrors.push(...validateVisualEvidence(readFileSync(path, "utf8"), revision ?? "", {
         baseDir: dirname(path), expectedChangeDir: changeDir,
         approvedStates: scope.states,
         requiredStateIds: [...new Set([...scope.states.keys(), ...(opts.requiredStateIds ?? [])])],
       }));
-      visualEvidence = { required: true, report: path, source_artifact_revision: revision, g9: "pass" };
+      errors.push(...visualErrors);
+      visualEvidence = { required: true, report: path, source_artifact_revision: revision, g9: visualErrors.length ? "fail" : "pass" };
     }
+  }
+  if (opts.claimVerified && verificationText !== null) {
+    checkVerificationGates(
+      verificationText,
+      {
+        visualRequired: required,
+        expectedSpecCoherence: opts.expectedSpecCoherence ?? null,
+        expectedReviewStatus: opts.expectedReviewStatus ?? null,
+      },
+      errors
+    );
   }
   return { errors, evidence, visualEvidence };
 }

@@ -8,7 +8,7 @@ description: >-
   resolved OpenSpec `archive_change` operation).
 metadata:
   author: zyjhandsome
-  version: "1.6.1"
+  version: "1.6.3"
   category: delivery
 ---
 

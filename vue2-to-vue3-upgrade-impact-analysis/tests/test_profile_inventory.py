@@ -960,6 +960,116 @@ class ProfileInventoryTests(unittest.TestCase):
             self.assertEqual(impact["scanned_files"], 0)
             self.assertEqual(impact["signals"], {"vite_plugin_qiankun": 1})
 
+    def test_pnpm_workspace_importer_is_invariant_to_package_entry_order(self) -> None:
+        host_pkg = {"name": "host-web", "dependencies": {"vue": "^3.4.0"}}
+        legacy_pkg = {
+            "name": "legacy-web",
+            "dependencies": {"vue": "^2.7.16", "element-ui": "^2.15.14"},
+            "devDependencies": {"@vue/cli-service": "^5.0.8"},
+        }
+        importers_block = (
+            "lockfileVersion: '9.0'\n\n"
+            "importers:\n\n"
+            "  .: {}\n\n"
+            "  packages/host:\n"
+            "    dependencies:\n"
+            "      vue:\n"
+            "        specifier: ^3.4.0\n"
+            "        version: 3.4.21(typescript@5.4.5)\n\n"
+            "  packages/legacy:\n"
+            "    dependencies:\n"
+            "      vue:\n"
+            "        specifier: ^2.7.16\n"
+            "        version: 2.7.16\n"
+            "      element-ui:\n"
+            "        specifier: ^2.15.14\n"
+            "        version: 2.15.14(vue@2.7.16)\n"
+            "    devDependencies:\n"
+            "      '@vue/cli-service':\n"
+            "        specifier: ^5.0.8\n"
+            "        version: 5.0.8(@babel/core@7.24.0)\n\n"
+        )
+        vue2_pkg_entry = "  vue@2.7.16:\n    resolution: {integrity: sha512-vue2}\n"
+        vue3_pkg_entry = "  vue@3.4.21:\n    resolution: {integrity: sha512-vue3}\n"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            mono = Path(tmp) / "mono"
+            host = mono / "packages" / "host"
+            legacy = mono / "packages" / "legacy"
+            host.mkdir(parents=True)
+            legacy.mkdir(parents=True)
+            (mono / ".git").mkdir()
+            (mono / "package.json").write_text('{"name":"mono","private":true}', encoding="utf-8")
+            (host / "package.json").write_text(json.dumps(host_pkg), encoding="utf-8")
+            (legacy / "package.json").write_text(json.dumps(legacy_pkg), encoding="utf-8")
+
+            for packages_order in (
+                "packages:\n\n" + vue2_pkg_entry + "\n" + vue3_pkg_entry,
+                "packages:\n\n" + vue3_pkg_entry + "\n" + vue2_pkg_entry,
+            ):
+                (mono / "pnpm-lock.yaml").write_text(
+                    importers_block + packages_order, encoding="utf-8"
+                )
+                data = self._run_profile(legacy)
+                self.assertEqual(data["vue_major"], "2")
+                self.assertEqual(data["lockfile_status"], "present")
+                self.assertEqual(data["lockfile_errors"], [])
+                self.assertEqual(data["resolved_versions_source"], "pnpm-lock.yaml")
+                self.assertEqual(
+                    data["related_packages"]["vue"]["resolved_version"], "2.7.16"
+                )
+                self.assertEqual(
+                    data["related_packages"]["element-ui"]["resolved_version"], "2.15.14"
+                )
+                self.assertEqual(
+                    data["related_packages"]["@vue/cli-service"]["resolved_version"], "5.0.8"
+                )
+
+                host_data = self._run_profile(host)
+                self.assertEqual(host_data["vue_major"], "3")
+                self.assertEqual(host_data["lockfile_status"], "present")
+                self.assertEqual(
+                    host_data["related_packages"]["vue"]["resolved_version"], "3.4.21"
+                )
+
+            # pnpm v5 workspace importer shape must also resolve the target workspace cleanly.
+            v5_lock = (
+                "lockfileVersion: 5.4\n\n"
+                "importers:\n\n"
+                "  packages/host:\n"
+                "    specifiers:\n"
+                "      vue: ^3.4.0\n"
+                "    dependencies:\n"
+                "      vue: 3.4.21\n\n"
+                "  packages/legacy:\n"
+                "    specifiers:\n"
+                "      vue: ^2.7.16\n"
+                "      element-ui: ^2.15.14\n"
+                "    dependencies:\n"
+                "      vue: 2.7.16\n"
+                "      element-ui: 2.15.14_vue@2.7.16\n\n"
+                "packages:\n"
+                "  /vue/3.4.21:\n"
+                "    dev: false\n"
+                "  /vue/2.7.16:\n"
+                "    dev: false\n"
+            )
+            (mono / "pnpm-lock.yaml").write_text(v5_lock, encoding="utf-8")
+            v5_data = self._run_profile(legacy)
+            self.assertEqual(v5_data["lockfile_status"], "present")
+            self.assertEqual(v5_data["related_packages"]["vue"]["resolved_version"], "2.7.16")
+            self.assertEqual(v5_data["related_packages"]["element-ui"]["resolved_version"], "2.15.14")
+
+            # Genuine stale lockfile on the target importer itself must still flag major-mismatch.
+            stale_importer = importers_block.replace("version: 2.7.16", "version: 3.4.21", 1)
+            (mono / "pnpm-lock.yaml").write_text(
+                stale_importer + "packages:\n\n" + vue3_pkg_entry, encoding="utf-8"
+            )
+            stale_data = self._run_profile(legacy)
+            self.assertEqual(stale_data["vue_major"], "2")
+            self.assertEqual(stale_data["lockfile_status"], "unparsed")
+            self.assertIn("major-mismatch:vue", stale_data["lockfile_errors"])
+
 
 if __name__ == "__main__":
     unittest.main()

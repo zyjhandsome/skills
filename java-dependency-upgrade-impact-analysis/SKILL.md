@@ -3,7 +3,7 @@ name: java-dependency-upgrade-impact-analysis
 description: "Analyze, never implement, Java Maven/Gradle dependency upgrades, downgrades, BOM conflicts, CVE bumps, unused-jar removal, or repo-wide inventories (including a same-generation Boot BOM bump for named jars). Route app-wide Boot 3.x→4.x or 4.x upgrades to spring-boot-4-upgrade; Boot 2.x to 3.x is outside both skills."
 metadata:
   author: zyjhandsome
-  version: "1.0.1"
+  version: "1.0.3"
   category: upgrade-analysis
 ---
 

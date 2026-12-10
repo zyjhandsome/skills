@@ -146,6 +146,63 @@ try {
   setScenarioValue("别的需求 / 基本行为");
   assert.match(run(dir).stderr ?? "", /requirement not traced by any task: 导出纯文本/);
   restoreTasks();
+  write("verification.md", positive);
+
+  // Full template verification.md final-gate & detailed-section consistency checks.
+  const fullReport = [
+    "# 导出变更：验证报告",
+    "",
+    "## 范围与状态",
+    "- 状态源：openspec/changes/export",
+    "- 风险/闸门：Standard / medium",
+    "",
+    "### 主验证证据",
+    "- 命令：pytest tests/test_export.py::test_export -q",
+    "- 时间：2026-11-24T10:00:00+08:00",
+    "- 结果：exit 0 / 1 passed",
+    "",
+    "## 需求验证",
+    "| 需求/场景 | 实现证据 | 验证方式 | 结果 |",
+    "|---|---|---|---|",
+    "| 导出纯文本 / 基本行为 | src/export.py | pytest | 通过 |",
+    "",
+    "## 规格一致性",
+    "- 完整性：通过",
+    "- 正确性：通过",
+    "- 一致性：通过",
+    "",
+    "## 代码审查",
+    "### 阻塞项",
+    "- 无",
+    "",
+    "## 最终闸门",
+    "- 运行/静态检查：通过",
+    "- 规格核对：通过",
+    "- 代码审查：通过",
+    "- G9 视觉证据：不适用",
+    "- 是否达到已验证：是",
+    "- OpenSpec 归档：deferred_to_openspec（本技能不执行）",
+    "",
+  ].join("\n");
+  write("verification.md", fullReport);
+  assert.equal(run(dir, "--claim-verified").status, 0, "valid full template report must pass");
+
+  for (const [badFrom, badTo, label] of [
+    ["- 规格核对：通过", "- 规格核对：失败", "spec coherence fail"],
+    ["- 代码审查：通过", "- 代码审查：失败", "code review fail"],
+    ["- G9 视觉证据：不适用", "- G9 视觉证据：失败", "G9 fail"],
+    ["- 代码审查：通过\n", "", "deleted code review gate line"],
+    ["### 阻塞项\n- 无", "### 阻塞项\n- CRITICAL: 未校验路径遍历", "open code review blocker"],
+    ["| 导出纯文本 / 基本行为 | src/export.py | pytest | 通过 |", "| 导出纯文本 / 基本行为 | src/export.py | pytest | 失败 |", "failed requirement row"],
+  ]) {
+    write("verification.md", fullReport.replace(badFrom, badTo));
+    assert.notEqual(run(dir, "--claim-verified").status, 0, label);
+  }
+  // Deleting the entire ## 最终闸门 section from a template verification report must fail.
+  write("verification.md", fullReport.split("## 最终闸门")[0]);
+  assert.notEqual(run(dir, "--claim-verified").status, 0, "deleted final gate section");
+  write("verification.md", positive);
+
   removeSpecsDir();
   append(".openspec.yaml", "skip_specs: true\n");
   setScenarioValue("不适用（skip_specs）");

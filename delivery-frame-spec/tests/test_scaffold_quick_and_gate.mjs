@@ -98,6 +98,42 @@ try {
 
   tickAll(a);
   writeVerification(a);
+  const missingReviewer = scaffold("close-out", "--change-dir", a, "--review-status", "pass");
+  assert.equal(missingReviewer.status, 1, "independent close-out without --reviewer must block");
+  assert.match(missingReviewer.stderr, /named reviewer/);
+
+  const warnNoIds = scaffold("close-out", "--change-dir", a, "--review-status", "warn", "--reviewer", "r");
+  assert.equal(warnNoIds.status, 1, "warn close-out without --accepted-warnings must block");
+  const warnAccepted = scaffold(
+    "close-out",
+    "--change-dir",
+    a,
+    "--review-status",
+    "warn",
+    "--reviewer",
+    "r",
+    "--accepted-warnings",
+    "W1-minor"
+  );
+  assert.equal(warnAccepted.status, 0, warnAccepted.stderr);
+  assert.equal(JSON.parse(read(join(a, "handoff.json"))).gate_status.status, "warn");
+
+  // Low-risk explicit user-accepted self-review passes on Quick/Low, blocks on Medium/High.
+  rmSync(join(a, "handoff.json"), { force: true });
+  const lowSelfClose = scaffold(
+    "close-out",
+    "--change-dir",
+    a,
+    "--review-status",
+    "pass",
+    "--review-mode",
+    "self_fresh_context",
+    "--approved-by",
+    "user"
+  );
+  assert.equal(lowSelfClose.status, 0, lowSelfClose.stderr);
+  rmSync(join(a, "handoff.json"), { force: true });
+
   const close = scaffold(
     "close-out",
     "--change-dir",
@@ -145,10 +181,51 @@ try {
     approved_by: "review-owner", approved_at: at, binds_to_revision: approved,
   });
 
-  const nested = join(root, "openspec", "repo", "openspec", "changes", "x");
+  const nestedRepo = join(root, "openspec", "repo");
+  const nested = join(nestedRepo, "openspec", "changes", "x");
   mkdirSync(nested, { recursive: true });
-  write(join(nested, "proposal.md"), "## Why\nx\n");
+  write(join(nested, ".openspec.yaml"), YAML);
+  assert.equal(quickPack(nested, "--skip-specs").status, 0);
+  fillPlaceholders(nested);
+  assert.equal(scaffold("record-gate", "--change-dir", nested, "--gate", "impl", "--approved-by", "user").status, 0);
+  tickAll(nested);
+  writeVerification(nested);
   assert.equal(buildHandoff("delivery-frame-spec", nested, null).state_source.anchor, "openspec/changes/x");
+
+  // Competing root brief.md must block BOTH direct validate_delivery_change and close-out.
+  const validateChangeCli = resolve(
+    dirname(fileURLToPath(import.meta.url)),
+    "..",
+    "..",
+    "delivery-execute-verify",
+    "scripts",
+    "validate_delivery_change.mjs"
+  );
+  write(join(nestedRepo, "brief.md"), "# stray parallel state\n");
+  const directBlocked = spawnSync(process.execPath, [validateChangeCli, nested, "--claim-verified"], { encoding: "utf8" });
+  assert.equal(directBlocked.status, 1);
+  assert.match(directBlocked.stderr, /competing root state source/);
+  const closeBlocked = scaffold("close-out", "--change-dir", nested, "--review-status", "pass", "--reviewer", "r");
+  assert.equal(closeBlocked.status, 1);
+  assert.match(closeBlocked.stderr, /competing root state source/);
+  rmSync(join(nestedRepo, "brief.md"), { force: true });
+  assert.equal(spawnSync(process.execPath, [validateChangeCli, nested, "--claim-verified"], { encoding: "utf8" }).status, 0);
+  assert.equal(scaffold("close-out", "--change-dir", nested, "--review-status", "pass", "--reviewer", "r").status, 0);
+
+  const exploreRoot = join(root, "explore-repo");
+  mkdirSync(exploreRoot);
+  const init = spawnSync("git", ["init"], { cwd: exploreRoot, encoding: "utf8" });
+  assert.equal(init.status, 0, init.stderr);
+  const exploreSkeleton = scaffold("new-handoff", "delivery-explore", "--repo-root", exploreRoot);
+  assert.equal(exploreSkeleton.status, 0, exploreSkeleton.stderr);
+  const exploreHandoff = JSON.parse(exploreSkeleton.stdout);
+  assert.equal(exploreHandoff.source_revision.repo_head, null);
+  assert.equal(exploreHandoff.capability_snapshot.openspec, "initialized");
+  assert.equal(exploreHandoff.presentation.continue_prompt, "end");
+  assert.equal(exploreHandoff.next_skill, null);
+  const missingRoot = scaffold("new-handoff", "delivery-explore", "--repo-root", join(exploreRoot, "missing"));
+  assert.equal(missingRoot.status, 2);
+  assert.match(missingRoot.stderr, /repo root does not exist/);
   console.log("PASS: quick-pack accepts openspec dirs and record-gate keeps the revision");
 } finally {
   rmSync(root, { recursive: true, force: true });

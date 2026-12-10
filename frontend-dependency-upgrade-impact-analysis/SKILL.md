@@ -8,7 +8,7 @@ description: >-
   runtime checks. Not for Vue 2→3 framework architecture, page-level migration, or post-upgrade CSS debugging.
 metadata:
   author: zyjhandsome
-  version: "1.0.1"
+  version: "1.0.3"
   category: upgrade-analysis
 ---
 

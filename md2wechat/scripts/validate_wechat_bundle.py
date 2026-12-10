@@ -92,15 +92,51 @@ def extract_article(html: str) -> str:
     return m.group(1) if m else html
 
 
-def detect_profile(article: str) -> str:
-    return "full" if re.search(r">核心洞察<", article) else "editorial"
+def _recorded_attr(full_html: str, attr: str) -> str:
+    if not full_html:
+        return ""
+    m = re.search(
+        rf'<section[^>]*id="wechat-article"[^>]*\b{re.escape(attr)}="([^"]+)"',
+        full_html,
+        flags=re.I,
+    )
+    return m.group(1).strip().lower() if m else ""
 
 
-def validate_html(path: Path, profile: str = "auto") -> list[str]:
+def detect_profile(article: str, full_html: str = "") -> str:
+    recorded = _recorded_attr(full_html, "data-wechat-mode")
+    if recorded in {"full", "editorial"}:
+        return recorded
+    return "full" if re.search(r">(?:核心洞察|原声交锋)<", article) else "editorial"
+
+
+def detect_archetype(article: str, full_html: str = "", source_text: str = "") -> str:
+    if source_text:
+        if re.search(r"^### 原声交锋\s*$", source_text, flags=re.M):
+            return "contention"
+        if re.search(r"^### 核心洞察\s*$", source_text, flags=re.M):
+            return "three-layer"
+    recorded = _recorded_attr(full_html, "data-wechat-archetype")
+    if recorded in {"contention", "three-layer"}:
+        return recorded
+    if re.search(r">原声交锋<", article) and not re.search(r">核心洞察<", article):
+        return "contention"
+    return "three-layer"
+
+
+def validate_html(
+    path: Path, profile: str = "auto", source: Path | None = None
+) -> list[str]:
     errors: list[str] = []
     text = path.read_text(encoding="utf-8")
     article = extract_article(text)
-    resolved_profile = detect_profile(article) if profile == "auto" else profile
+    recorded_mode = _recorded_attr(text, "data-wechat-mode")
+    if profile != "auto" and recorded_mode in {"full", "editorial"} and recorded_mode != profile:
+        errors.append(
+            f"MODE MISMATCH: HTML recorded mode={recorded_mode}, validator profile={profile}"
+        )
+    resolved_profile = detect_profile(article, text) if profile == "auto" else profile
+    source_text = source.read_text(encoding="utf-8") if source and source.is_file() else ""
 
     for pat, msg in COMMON_REQUIRED_IN_ARTICLE:
         if not re.search(pat, article if "wechat-article" not in pat else text):
@@ -153,25 +189,50 @@ def validate_html(path: Path, profile: str = "auto") -> list[str]:
             errors.append(f"FORBIDDEN: 发布 line must be ISO dates only, got 「{got[:80]}」")
 
     if resolved_profile == "full":
-        # Full mode keeps 核心洞察 / 深度解析. 对谈实录 is optional (keynotes).
-        # 关键语录 anthology is omitted in both modes.
-        n_insight = len(re.findall(r">核心洞察<", article))
-        n_analysis = len(re.findall(r">深度解析<", article))
-        n_dialogue = len(re.findall(r">对谈实录<", article))
-        if n_insight < 1 or n_analysis < 1:
-            errors.append(
-                f"WEAK structure: 核心洞察={n_insight} 深度解析={n_analysis} 对谈实录={n_dialogue}"
-            )
-        elif n_insight != n_analysis:
-            errors.append(
-                f"UNBALANCED layers: 核心洞察={n_insight} 深度解析={n_analysis} 对谈实录={n_dialogue}"
-            )
+        archetype = detect_archetype(article, text, source_text)
+        if archetype == "contention":
+            # Contention-style interview keeps 原声交锋 / 语境与释义 (+ optional 未决问题).
+            n_clash = len(re.findall(r">原声交锋<", article))
+            n_context = len(re.findall(r">语境与释义<", article))
+            n_unresolved = len(re.findall(r">未决问题<", article))
+            if n_clash < 1 or n_context < 1:
+                errors.append(
+                    f"WEAK contention structure: 原声交锋={n_clash} 语境与释义={n_context} 未决问题={n_unresolved}"
+                )
+            elif n_clash != n_context or n_unresolved > n_clash:
+                errors.append(
+                    f"UNBALANCED contention layers: 原声交锋={n_clash} 语境与释义={n_context} 未决问题={n_unresolved}"
+                )
+            if source_text:
+                if re.search(r"^>\s*\*\*核心冲突\*\*[：:]", source_text, flags=re.M) and not re.search(
+                    r">核心冲突<", article
+                ):
+                    errors.append("MISSING: 核心冲突 card in contention full mode")
+                src_unresolved = len(re.findall(r"^### 未决问题\s*$", source_text, flags=re.M))
+                if src_unresolved > 0 and n_unresolved < 1:
+                    errors.append("MISSING: 未决问题 layer dropped in contention full mode")
+        else:
+            # Three-layer full mode keeps 核心洞察 / 深度解析. 对谈实录 is optional (keynotes).
+            # 关键语录 anthology is omitted in both modes.
+            n_insight = len(re.findall(r">核心洞察<", article))
+            n_analysis = len(re.findall(r">深度解析<", article))
+            n_dialogue = len(re.findall(r">对谈实录<", article))
+            if n_insight < 1 or n_analysis < 1:
+                errors.append(
+                    f"WEAK structure: 核心洞察={n_insight} 深度解析={n_analysis} 对谈实录={n_dialogue}"
+                )
+            elif n_insight != n_analysis:
+                errors.append(
+                    f"UNBALANCED layers: 核心洞察={n_insight} 深度解析={n_analysis} 对谈实录={n_dialogue}"
+                )
     else:
         h2_count = len(re.findall(r"<h2\b", article, flags=re.I))
         if h2_count < 3:
             errors.append(f"WEAK editorial structure: only {h2_count} section headings")
         if re.search(r"<table\b", article, flags=re.I):
             errors.append("FORBIDDEN: editorial body contains a table; rewrite it for listening")
+        if re.search(r">(?:核心洞察|深度解析|对谈实录|原声交锋|语境与释义|未决问题)<", article):
+            errors.append("FORBIDDEN: editorial body contains raw upstream layer headings")
 
     return errors
 
@@ -431,7 +492,7 @@ def validate_deliverable_names(
 def article_metrics(path: Path, profile: str = "auto") -> tuple[str, int, float]:
     text = path.read_text(encoding="utf-8")
     article = extract_article(text)
-    resolved_profile = detect_profile(article) if profile == "auto" else profile
+    resolved_profile = detect_profile(article, text) if profile == "auto" else profile
     plain = re.sub(r"<[^>]+>", "", article)
     plain = re.sub(r"\s+", "", plain)
     han_chars = len(re.findall(r"[\u4e00-\u9fff]", plain))
@@ -522,7 +583,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.html.is_file():
         print(f"ERROR: HTML not found: {args.html}")
         return 2
-    errors.extend(validate_html(args.html, profile=args.profile))
+    errors.extend(validate_html(args.html, profile=args.profile, source=args.source))
 
     resolved_profile, han_chars, minutes = article_metrics(args.html, profile=args.profile)
     article = extract_article(args.html.read_text(encoding="utf-8"))

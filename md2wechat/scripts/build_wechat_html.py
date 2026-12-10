@@ -968,9 +968,19 @@ def try_consume_special_block(
     return None, start
 
 
+def detect_source_archetype(md: str) -> str:
+    """Identify the upstream content-structuring section archetype independently of delivery mode."""
+    if re.search(r"^### 原声交锋\s*$", md, flags=re.M):
+        return "contention"
+    if re.search(r"^### 核心洞察\s*$", md, flags=re.M):
+        return "three-layer"
+    return "narrative"
+
+
 def parse_md(md: str, mode: str = "auto") -> tuple[str, list[str], str]:
+    source_archetype = detect_source_archetype(md)
     if mode == "auto":
-        mode = "full" if re.search(r"^### 核心洞察\s*$", md, flags=re.M) else "editorial"
+        mode = "full" if source_archetype in {"three-layer", "contention"} else "editorial"
     if mode not in {"full", "editorial"}:
         raise ValueError(f"Unknown mode: {mode}")
     body_size = "16px" if mode == "editorial" else "15px"
@@ -1148,7 +1158,7 @@ def parse_md(md: str, mode: str = "auto") -> tuple[str, list[str], str]:
                         skip_blank()
                         continue
 
-                    if sub == "对谈实录":
+                    if sub in ("对谈实录", "原声交锋"):
                         while i < n and not lines[i].startswith("## ") and not lines[i].startswith("### "):
                             if lines[i].strip() in ("", "---"):
                                 if lines[i].strip() == "---":
@@ -1182,7 +1192,7 @@ def parse_md(md: str, mode: str = "auto") -> tuple[str, list[str], str]:
                         skip_blank()
                         continue
 
-                    if sub == "深度解析":
+                    if sub in ("深度解析", "语境与释义", "未决问题"):
                         while i < n and not lines[i].startswith("## ") and not lines[i].startswith("### "):
                             if lines[i].strip() in ("", "---"):
                                 if lines[i].strip() == "---":
@@ -1266,8 +1276,24 @@ def parse_md(md: str, mode: str = "auto") -> tuple[str, list[str], str]:
     return title, number_sections([x for x in out if x]), mode
 
 
-def wrap(title: str, body_parts: list[str], mode: str = "full", fingerprint: str = "") -> str:
+def wrap(
+    title: str,
+    body_parts: list[str],
+    mode: str = "full",
+    fingerprint: str = "",
+    archetype: str = "",
+) -> str:
     article = "\n".join(body_parts)
+    if archetype:
+        resolved_archetype = archetype
+    elif mode == "editorial":
+        resolved_archetype = "narrative"
+    elif ">原声交锋<" in article and ">核心洞察<" not in article:
+        resolved_archetype = "contention"
+    elif ">核心洞察<" in article:
+        resolved_archetype = "three-layer"
+    else:
+        resolved_archetype = "narrative"
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -1291,7 +1317,7 @@ def wrap(title: str, body_parts: list[str], mode: str = "full", fingerprint: str
   </div>
   <p class="copy-hint">↓ 从这里开始复制到微信 ↓</p>
   <div class="stage">
-  <section id="wechat-article" style="max-width:677px;margin:0 auto;padding:24px 18px 32px;background:{C["bg"]};color:{C["text"]};font-family:{FONT};font-size:16px;line-height:28px;letter-spacing:0.02em;word-break:break-word;text-align:left;">
+  <section id="wechat-article" data-wechat-mode="{esc(mode)}" data-wechat-archetype="{esc(resolved_archetype)}" style="max-width:677px;margin:0 auto;padding:24px 18px 32px;background:{C["bg"]};color:{C["text"]};font-family:{FONT};font-size:16px;line-height:28px;letter-spacing:0.02em;word-break:break-word;text-align:left;">
 {article}
   </section>
   </div>
@@ -1565,11 +1591,18 @@ def main(argv: list[str] | None = None) -> int:
     if not origin.is_file():
         print(f"ERROR: --source not found: {origin}", file=sys.stderr)
         return 2
+    source_text = origin.read_text(encoding="utf-8")
     if mode == "editorial":
-        source_text = origin.read_text(encoding="utf-8")
         if len(reader_h2_titles(source_text)) >= LEDE_MIN_H2:
             parts = inject_section_ledes(parts, insight_ledes(source_text))
-    html_out = wrap(title, parts, mode=mode, fingerprint=source_fingerprint(origin))
+    src_archetype = detect_source_archetype(source_text) if mode == "full" else "narrative"
+    html_out = wrap(
+        title,
+        parts,
+        mode=mode,
+        fingerprint=source_fingerprint(origin),
+        archetype=src_archetype,
+    )
     out = args.out or default_out_path(src)
     out.write_text(html_out, encoding="utf-8")
     print(f"Wrote {out} ({len(html_out)} chars, mode={mode})")

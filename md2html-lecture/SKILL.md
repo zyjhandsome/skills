@@ -8,7 +8,7 @@ description: >-
   AI-tool update briefs (ai-agent-update-brief).
 metadata:
   author: zyjhandsome
-  version: "1.0.0"
+  version: "1.0.2"
   category: content-publishing
 ---
 

@@ -6,7 +6,7 @@ description: >-
   Not for single-page native host porting with visual/rollback evidence (use vue2-pages-to-vue3-host-migration).
 metadata:
   author: zyjhandsome
-  version: "1.0.1"
+  version: "1.0.3"
   category: upgrade-analysis
 ---
 

@@ -8,7 +8,7 @@ description: >-
   upgrades or path/axes decision packets (use vue2-to-vue3-upgrade-impact-analysis).
 metadata:
   author: zyjhandsome
-  version: "1.0.0"
+  version: "1.0.2"
   category: migration
 ---
 

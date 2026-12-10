@@ -220,7 +220,7 @@ candidate：<升级后 URL>
 
 | 技能 | 说明 |
 |------|------|
-| [content-structuring](./content-structuring/SKILL.md) | 内容结构化整理（源材料→中文深度整理稿；v5.53） |
+| [content-structuring](./content-structuring/SKILL.md) | 内容结构化整理（源材料→中文深度整理稿；v5.53.2） |
 | [ai-agent-update-brief](./ai-agent-update-brief/SKILL.md) | AI 编码 Agent / IDE / CLI 工具更新简报生成 |
 | [github-repo-usage-article](./github-repo-usage-article/SKILL.md) | GitHub 仓库「使用示例」深度文章（房屋风格） |
 | [md2html-lecture](./md2html-lecture/SKILL.md) | 将 content-structuring 的整理稿转换成单文件 HTML 阅读页 |
@@ -393,7 +393,7 @@ frontend-parity-check/
 └── templates/            # parity-config.json、parity-config-hosted-iframe.json
 
 content-structuring/
-├── SKILL.md              # 加载器（v5.53）
+├── SKILL.md              # 加载器（v5.53.2）
 ├── agents/
 │   └── openai.yaml
 ├── fixtures/             # 迷你金样（闸门回归）

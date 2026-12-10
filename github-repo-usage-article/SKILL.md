@@ -7,7 +7,7 @@ description: >-
 disable-model-invocation: true
 metadata:
   author: zyjhandsome
-  version: "1.0.0"
+  version: "1.0.2"
   category: content-publishing
 ---
 

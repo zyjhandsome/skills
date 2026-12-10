@@ -8,7 +8,7 @@ description: >-
   Vue 3 creation unless no host repository exists.
 metadata:
   author: zyjhandsome
-  version: "1.0.1"
+  version: "1.0.3"
   category: migration
 ---
 

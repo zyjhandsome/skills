@@ -30,7 +30,7 @@ visible_skills:
 
 **链式接力（宿主无关，按能力判定）：** handoff 校验通过且允许转换时，默认判定标准是——**当前宿主能否让 Agent 直接读取下一技能的 `SKILL.md`**（多数本地技能目录宿主均可，如 Claude Code / Cursor）。能读取则在**同一会话**读取并继续执行，不停下等用户复述；仅当宿主确实无法加载下一技能、或转换本身被闸门/阻塞项挡住时，才停止并提示「请使用 <next_skill>」。不为任何具体宿主写定制适配；换宿主时本规则无需修改。跨会话恢复走 `handoff-contract.md` 的持久化槽位（change 目录内 `handoff.json`）。
 
-**会话停点覆盖：** 当调用方在本会话明确要求阶段结束即停（固定信号：`会话停点覆盖`，或「本会话只执行一个 Wave / 不要加载下一个 Skill」），即使宿主能读取下一技能，也必须在 handoff 校验并落盘后停止，不得同会话打开或执行下一技能。这是调用方覆盖，不是降级模式，也不改 `delivery-handoff/v1`。未出现这些信号时，仍走上方默认链式接力。
+**会话停点覆盖：** 当调用方在本会话明确要求阶段结束即停（固定信号：`会话停点覆盖`，或「本会话只执行一个 Wave / 不要加载下一个 Skill」），即使宿主能读取下一技能，也必须在 handoff 校验后停止，不得同会话打开或执行下一技能。有活跃 change 的阶段在停止前落盘 `handoff.json`。Explore 尚无 change：校验后的交接留在对话里，只有用户点名的路径可以另存副本，且不得写入 `openspec/changes/`。`next_skill: delivery-frame-spec` 表示下一会话进入 Frame；`next_skill: null` 表示建议结束或阻塞，不要提示进入 Frame。这是调用方覆盖，不是降级模式，也不改 `delivery-handoff/v1`。未出现这些信号时，仍走上方默认链式接力。
 
 **建档停点覆盖（仅 Frame）：** 当调用方要求本会话只创建或恢复 change、禁止规格闸门（固定信号：`建档停点覆盖`，或「本波禁止规格闸门 / 只建 change」），Frame 可以创建 change、意图草稿和调用方点名的受管附件目录（附件不计入 `artifact_revision`），但不得询问范围批准、不得写入规格批准、不得把 `next_skill` 设为 plan 或 execute。handoff 的 `gate_status` 保持 `pending` 或 `n/a`，`next_skill: null`。这不是降级模式，也不改 schema。未出现这些信号时，Frame 仍走完整规格闸门。
 
@@ -71,7 +71,7 @@ visible_skills:
 `memory` / `openspec` 与 `capability_snapshot` 键对齐：`memory` = Codebase Memory MCP（勿写成别的产品名）。Superpowers 缺失**不要**走三行停机报告。SubAgent/worktree 限制用三行前的技术摘要说明即可。
 
 也可在三行前加一句技术摘要：「<能力> 调用失败：<错误摘要>。已停止 <受影响环节>。」
-- **`openspec: cli-only`（异常可恢复，不是降级模式）：** 第一次真实需要 OpenSpec 时若发现 CLI 可用但仓库未 init，将快照标为 `openspec: cli-only`，用上列三行报告，并提议已解析的 `initialize_repo`（常见候选：`openspec init`）。用户同意后执行该操作并恢复标称态；用户拒绝则 mutation / artifact / gate 写入全部停止（只读调查除外）。禁止为此创建应急 Markdown 状态源。
+- **`openspec: cli-only`（异常可恢复，不是降级模式）：** 变更车道第一次真实需要 OpenSpec 时若发现 CLI 可用但仓库未 init，将快照标为 `openspec: cli-only`，用上列三行报告，并提议已解析的 `initialize_repo`（常见候选：`openspec init`）。用户同意后执行该操作并恢复标称态；用户拒绝则 mutation / artifact / gate 写入全部停止（只读调查除外）。禁止为此创建应急 Markdown 状态源。Explore 的只读查找不算这次停机：仓库未 init 或 OpenSpec 不可用时，记下真实状态并完成地图，以 `next_skill: null` 结束；只有用户要求转入 Frame 时才发三行报告并提议 `initialize_repo`。
 - **Hard profile 转换门禁：** `validate_handoff.mjs`（`--profile hard`）要求阶段转换时硬前提标称：`memory: ok`、`openspec: initialized`。`superpowers` 可为 `loaded` / `missing` / `inline` / `partial(...)`，**单独不阻断**转换。`evidence_mode` 恒为 `full`（无 degraded 取证模式）。
 - 硬前提出现非标称值（含 `openspec: cli-only`）时不得携带阶段转换（`next_skill`/`next_action` 保持 `null`，`stop_condition` 写明故障）。
 

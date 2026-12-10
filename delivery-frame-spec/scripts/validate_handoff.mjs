@@ -12,10 +12,12 @@
 
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { basename, dirname, isAbsolute, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import process from "node:process";
-import { normalizeRevision } from "./hash_change_artifacts.mjs";
+import { hashChange, normalizeRevision } from "./hash_change_artifacts.mjs";
+import { parseGateRecord, stripGateRecord } from "./gate_record.mjs";
 
 // Compatibility is major-based: any delivery-family/<SUPPORTED_FAMILY_MAJOR>.x is accepted
 // so additive minor bumps do not require editing this validator. CURRENT_FAMILY_VERSION is
@@ -65,6 +67,7 @@ const STAGE_PAYLOAD_KEYS = {
     "non_goals",
     "code_anchors",
     "risk_signal",
+    "quality_signals",
     "unknowns",
   ]),
   "delivery-frame-spec": new Set([
@@ -165,7 +168,7 @@ function reprish(value) {
 /**
  * @param {unknown} data
  * @param {"hard" | "legacy"} [profile]
- * @param {{ repoRoot?: string }} [options]
+ * @param {{ repoRoot?: string, changeDir?: string }} [options]
  * @returns {string[]}
  */
 export function validate(data, profile = "hard", options = {}) {
@@ -364,18 +367,66 @@ export function validate(data, profile = "hard", options = {}) {
   requireArray(presentation.evidence, "presentation.evidence", errors);
 
   if (stage === "delivery-explore") {
+    if (nextAction !== null) errors.push("Explore must use next_skill, not next_action");
     if (!["selected", "needs_choice"].includes(payload.direction_alignment)) {
       errors.push("Explore direction_alignment must be selected or needs_choice");
     }
     if (state.kind !== "none") errors.push("Explore must use state_source.kind none");
+    if (revision.artifact_revision !== null) {
+      errors.push("Explore must have source_revision.artifact_revision null");
+    }
+    if (gate.status !== "n/a") errors.push("Explore gate_status.status must be n/a");
+    if (!isNullish(gate.approved_by) || !isNullish(gate.approved_at) || !isNullish(gate.binds_to_revision)) {
+      errors.push("Explore handoff cannot carry gate approval");
+    }
+    if (typeof payload.chosen_direction !== "string") {
+      errors.push("stage_payload.chosen_direction must be a string");
+    }
+    if (!["none", "standard-likely", "high-likely"].includes(payload.risk_signal)) {
+      errors.push("Explore stage_payload.risk_signal must be none, standard-likely, or high-likely");
+    }
+    for (const listKey of ["non_goals", "code_anchors", "quality_signals", "unknowns"]) {
+      if (listKey in payload) {
+        const arr = requireArray(payload[listKey], `stage_payload.${listKey}`, errors);
+        if (arr.some((item) => typeof item !== "string" || !item.trim() || /^<[^>]+>$/.test(item.trim()))) {
+          errors.push(`stage_payload.${listKey} must contain concrete non-empty strings`);
+        }
+      }
+    }
     if (![null, "delivery-frame-spec"].includes(nextSkill)) {
       errors.push("Explore next_skill may only be delivery-frame-spec or null");
     }
-    if (payload.direction_alignment === "selected" && nextSkill !== "delivery-frame-spec") {
-      errors.push("selected Explore direction must transition to delivery-frame-spec");
-    }
     if (payload.direction_alignment === "needs_choice" && nextSkill !== null) {
       errors.push("needs_choice Explore state cannot transition");
+    }
+    if (payload.direction_alignment === "selected") {
+      if (
+        typeof payload.chosen_direction !== "string" ||
+        !payload.chosen_direction.trim() ||
+        /^<[^>]+>$/.test(payload.chosen_direction.trim())
+      ) {
+        errors.push("selected Explore direction requires a concrete non-empty chosen_direction");
+      }
+      if (!Array.isArray(payload.code_anchors) || payload.code_anchors.length === 0) {
+        errors.push("selected Explore direction requires at least one code_anchors entry");
+      }
+    }
+    const stopText = typeof root.stop_condition === "string" ? root.stop_condition.trim() : "";
+    const continuePrompt = typeof presentation.continue_prompt === "string" ? presentation.continue_prompt.trim() : "";
+    if (nextSkill === "delivery-frame-spec") {
+      if (stopText !== "") {
+        errors.push("transitioning Explore handoff must have empty stop_condition");
+      }
+      if (!continuePrompt.includes("delivery-frame-spec")) {
+        errors.push("transitioning Explore handoff presentation.continue_prompt must reference delivery-frame-spec");
+      }
+    } else if (nextSkill === null) {
+      if (!stopText || /^<[^>]+>$/.test(stopText)) {
+        errors.push("non-transition Explore handoff requires a concrete stop_condition");
+      }
+      if (/^请使用\s+delivery-frame-spec\s*$/i.test(continuePrompt)) {
+        errors.push("non-transition Explore handoff presentation.continue_prompt cannot prompt 请使用 delivery-frame-spec");
+      }
     }
   } else if (stage === "delivery-frame-spec") {
     if ("external_artifacts" in payload) {
@@ -431,6 +482,12 @@ export function validate(data, profile = "hard", options = {}) {
       errors.push("Plan next_skill may only be delivery-execute-verify or null");
     }
     if (nextSkill === "delivery-execute-verify") {
+      for (const [name, blockers] of [
+        ["readiness_result.blockers", payload.readiness_result?.blockers],
+        ["plan_decisions.remaining_blockers", payload.plan_decisions?.remaining_blockers],
+      ]) {
+        if (!Array.isArray(blockers) || blockers.length) errors.push(`Plan execution transition requires empty ${name}`);
+      }
       if (!["pass", "warn"].includes(gate.status)) {
         errors.push("Plan execution transition requires a pass or accepted warn gate");
       }
@@ -458,25 +515,43 @@ export function validate(data, profile = "hard", options = {}) {
       if (nextAction === null) {
         errors.push("verified Execute handoff requires the resolved archive next_action");
       }
-      // G7: Medium/High cannot close on self_fresh_context.
-      // Risk is not always in stage_payload for execute; infer from review fields.
+      if (!Array.isArray(payload.current_failures_or_blocks) || payload.current_failures_or_blocks.length) {
+        errors.push("verified Execute handoff requires zero current failures or blockers");
+      }
+      if (!["pass", "warn"].includes(payload.spec_coherence)) errors.push("unresolved spec_coherence");
       const mode = review.mode ?? null;
       const indep = review.independent_review ?? null;
       if (mode === null || indep === null) {
         errors.push(
           "verified Execute handoff requires code_review.mode and code_review.independent_review"
         );
-      } else if (mode === "self_fresh_context" && indep !== "low_accepted") {
-        errors.push("verified Execute handoff cannot use self_fresh_context except low_accepted");
-      } else if (mode === "independent" && !["required_pass", "required_warn_accepted"].includes(indep)) {
-        errors.push(
-          "independent code_review.independent_review must be required_pass or required_warn_accepted"
-        );
+      } else if (mode === "self_fresh_context") {
+        const changeDir = options.changeDir ?? (typeof state.anchor === "string" && state.anchor
+          ? resolve(options.repoRoot ?? process.cwd(), state.anchor) : null);
+        if (indep !== "low_accepted" || !namedPerson(review.accepted_by) ||
+            (payload.risk !== undefined && payload.risk !== "low") ||
+            !approvedLowRisk(changeDir, revision.artifact_revision)) {
+          errors.push("self_fresh_context requires an approved Low risk revision and explicit user acceptance");
+        }
+      } else if (mode === "independent") {
+        if (!namedPerson(review.reviewer)) errors.push("verified independent review requires a named reviewer");
+        if (indep !== (review.status === "warn" ? "required_warn_accepted" : "required_pass")) {
+          errors.push("independent_review must match the recorded review status");
+        }
       } else if (!["independent", "self_fresh_context"].includes(mode)) {
         errors.push("code_review.mode must be independent or self_fresh_context");
       }
       if (!["pass", "warn"].includes(review.status)) {
         errors.push("verified Execute handoff requires code_review.status pass or warn");
+      }
+      if ((review.status === "warn" || payload.spec_coherence === "warn") &&
+          (gate.status !== "warn" || !gate.accepted_warning_ids?.length)) {
+        errors.push("verified warnings require an accepted warning gate");
+      }
+      if (revision.revision_algo >= 2 || mode === "self_fresh_context" || review.binds_to_revision != null) {
+        if (!normalizeRevision(review.binds_to_revision) || !revisionsMatch(review.binds_to_revision, revision.artifact_revision)) {
+          errors.push("code_review must bind to the reviewed artifact revision");
+        }
       }
     }
     const implementationGate = payload.implementation_gate;
@@ -518,23 +593,67 @@ export function validate(data, profile = "hard", options = {}) {
 }
 
 /**
+ * `<root>/openspec/changes/<id>` resolves to `<root>`; otherwise searches upwards for `.git`
+ * (stopping before os.tmpdir() so temporary sandboxes do not escape to a parent git repo).
+ * @param {string | null | undefined} changeDir
+ * @returns {string | null}
+ */
+export function deriveRepoRootFromChangeDir(changeDir) {
+  if (!changeDir) return null;
+  const resolved = resolve(changeDir);
+  const changesDir = dirname(resolved);
+  const openspecDir = dirname(changesDir);
+  if (basename(changesDir) === "changes" && basename(openspecDir) === "openspec") {
+    return dirname(openspecDir);
+  }
+  const tempRoot = resolve(tmpdir()).toLowerCase();
+  for (let dir = resolved; dir !== dirname(dir); dir = dirname(dir)) {
+    if (dir.toLowerCase() === tempRoot) break;
+    if (existsSync(join(dir, ".git"))) return dir;
+  }
+  return null;
+}
+
+/**
  * `<root>/openspec/changes/<id>/handoff.json` resolves to `<root>`; otherwise cwd.
  * @param {string | null} handoffPath
- * @param {string} cwd
+ * @param {string|null} cwd
  */
 export function deriveRepoRoot(handoffPath, cwd) {
   if (!handoffPath) return cwd;
   const resolved = resolve(handoffPath);
-  const changeDir = dirname(dirname(resolved));
-  const openspecDir = dirname(changeDir);
-  if (
-    basename(resolved) === "handoff.json" &&
-    basename(changeDir) === "changes" &&
-    basename(openspecDir) === "openspec"
-  ) {
-    return dirname(openspecDir);
+  if (basename(resolved) === "handoff.json") {
+    const derived = deriveRepoRootFromChangeDir(dirname(resolved));
+    if (derived) return derived;
   }
   return cwd;
+}
+
+function namedPerson(value) {
+  return typeof value === "string" && !!value.trim() && !/^(?:<.*>|none|null|n\/a|unknown|todo|tbd|待定|未指定)$/i.test(value.trim());
+}
+
+// A handoff can report a risk, but only the approved artifacts authorize the Low exception.
+function approvedLowRisk(changeDir, revision) {
+  if (!changeDir || !normalizeRevision(revision)) return false;
+  try {
+    const proposal = readFileSync(join(changeDir, "proposal.md"), "utf8");
+    const gate = parseGateRecord(proposal).impl;
+    if (gate?.status !== "approved" || !revisionsMatch(gate.revision, revision) ||
+        hashChange(changeDir).revision !== normalizeRevision(revision)) return false;
+    const tasks = readFileSync(join(changeDir, "tasks.md"), "utf8");
+    const records = stripGateRecord(proposal) + "\n" + tasks;
+    const levels = [];
+    for (const match of records.matchAll(/^\s*-\s*(?:风险等级|建议车道\/风险|风险\/闸门|delivery_risk)\s*[:：]\s*([^\n；;]+)/gmi)) {
+      levels.push(
+        ...(match[1].match(/\b(?:low|medium|high|standard)\b|[低中高]风险|(?:^|(?<=[\/\s,，]))[低中高](?=$|[\/\s,，])/gi) ?? [])
+          .map((s) => s.toLowerCase())
+      );
+    }
+    return levels.length > 0 && levels.every((level) => level === "low" || level === "低风险" || level === "低");
+  } catch {
+    return false;
+  }
 }
 
 /** @param {unknown} left @param {unknown} right */
@@ -588,8 +707,14 @@ function main() {
     return 2;
   }
 
+  const fileArg = positional[0] === "-" ? null : resolve(positional[0]);
+  const adjacentChangeDir =
+    fileArg && basename(fileArg) === "handoff.json" && existsSync(join(dirname(fileArg), "proposal.md"))
+      ? dirname(fileArg)
+      : undefined;
   const errors = validate(data, profile, {
-    repoRoot: repoRootFlag ?? deriveRepoRoot(positional[0] === "-" ? null : positional[0], process.cwd()),
+    repoRoot: repoRootFlag ?? deriveRepoRoot(fileArg, process.cwd()),
+    changeDir: adjacentChangeDir,
   });
   if (errors.length) {
     for (const error of errors) console.error(`ERROR: ${error}`);

@@ -295,6 +295,7 @@ class UpstreamFixtureTests(unittest.TestCase):
         src = tmp / "20260715 测试_整理文档.md"
         src.write_text(fx.read_text(encoding="utf-8"), encoding="utf-8")
         title, parts, mode = parse_md(src.read_text(encoding="utf-8"), mode="auto")
+        self.assertEqual(mode, "full")
         html = tmp / "20260715 测试_整理文档_公众号文章.html"
         html.write_text(
             wrap(title, parts, mode=mode, fingerprint=source_fingerprint(src)),
@@ -302,9 +303,75 @@ class UpstreamFixtureTests(unittest.TestCase):
         )
         audit = tmp / "audit.md"
         audit.write_text(_audit_for(src, mode), encoding="utf-8")
-        code = validate_main([str(html), "--source", str(src), "--audit", str(audit)])
-        self.assertEqual(code, 0)
+        self.assertEqual(
+            validate_main([str(html), "--source", str(src), "--audit", str(audit), "--profile", "full"]),
+            0,
+        )
         self.assertNotIn("延伸术语表", extract_article(html.read_text(encoding="utf-8")))
+
+        # Dropping 核心洞察 from a three-layer full build must still fail full validation.
+        broken_html = tmp / "broken_three_layer_公众号文章.html"
+        broken_html.write_text(
+            html.read_text(encoding="utf-8").replace("核心洞察", "小节摘要"),
+            encoding="utf-8",
+        )
+        errs = validate_html(broken_html, profile="full", source=src)
+        self.assertTrue(any("WEAK structure" in e for e in errs), errs)
+
+    def test_adversarial_contention_fixture_explicit_full_and_negative_checks(self):
+        fx = UPSTREAM_FIXTURES / "adversarial-interview.md"
+        if not fx.is_file():
+            self.skipTest("adversarial-interview fixture missing")
+        tmp = Path(tempfile.mkdtemp())
+        src = tmp / "20260818 争辩访谈_整理文档.md"
+        raw = fx.read_text(encoding="utf-8")
+        src.write_text(raw, encoding="utf-8")
+
+        auto_title, _, auto_mode = parse_md(raw, mode="auto")
+        self.assertEqual(auto_mode, "full")
+        title, parts, mode = parse_md(raw, mode="full")
+        self.assertEqual((title, mode), (auto_title, "full"))
+
+        html = tmp / "20260818 争辩访谈_整理文档_公众号文章.html"
+        html.write_text(
+            wrap(title, parts, mode=mode, fingerprint=source_fingerprint(src)),
+            encoding="utf-8",
+        )
+        article = extract_article(html.read_text(encoding="utf-8"))
+        for preserved in ("核心冲突", "原声交锋", "语境与释义", "未决问题", "03:10", "08:15", "21:40"):
+            self.assertIn(preserved, article)
+
+        audit = tmp / "audit.md"
+        audit.write_text(_audit_for(src, "full"), encoding="utf-8")
+        # Both --profile auto and explicit --profile full must validate as full contention.
+        self.assertEqual(
+            validate_main([str(html), "--source", str(src), "--audit", str(audit), "--profile", "auto"]),
+            0,
+        )
+        self.assertEqual(
+            validate_main([str(html), "--source", str(src), "--audit", str(audit), "--profile", "full"]),
+            0,
+        )
+        # Validating a full contention HTML as editorial must fail.
+        ed_errs = validate_html(html, profile="editorial", source=src)
+        self.assertTrue(any("MODE MISMATCH" in e for e in ed_errs), ed_errs)
+
+        # Dropping a 语境与释义 or 未决问题 layer from contention full HTML must fail.
+        unbalanced = tmp / "unbalanced_公众号文章.html"
+        unbalanced.write_text(
+            html.read_text(encoding="utf-8").replace(">语境与释义<", ">普通段落<", 1),
+            encoding="utf-8",
+        )
+        ub_errs = validate_html(unbalanced, profile="full", source=src)
+        self.assertTrue(any("UNBALANCED contention layers" in e for e in ub_errs), ub_errs)
+
+        no_unresolved = tmp / "no_unresolved_公众号文章.html"
+        no_unresolved.write_text(
+            html.read_text(encoding="utf-8").replace(">未决问题<", ">补充说明<"),
+            encoding="utf-8",
+        )
+        nu_errs = validate_html(no_unresolved, profile="full", source=src)
+        self.assertTrue(any("未决问题" in e for e in nu_errs), nu_errs)
 
 
 if __name__ == "__main__":

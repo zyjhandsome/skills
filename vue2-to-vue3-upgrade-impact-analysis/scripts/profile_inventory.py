@@ -482,8 +482,135 @@ def read_browserslist(root: Path, pkg: dict) -> dict:
     return {"entries": [], "source": None}
 
 
-def pnpm_lock_versions(lockfiles: list[str], package_names: set[str]) -> dict[str, str]:
-    """Best-effort resolved versions from pnpm-lock.yaml (v6 and v9 shapes)."""
+def _extract_pnpm_version(raw_value: str) -> str | None:
+    """Normalize a pnpm importer/dependency version entry to a clean version string."""
+    val = raw_value.strip().strip("'\"")
+    if not val or val.startswith(("link:", "workspace:", "file:", "git+", "http:", "https:")):
+        return None
+    if "(" in val:
+        val = val.split("(", 1)[0].strip()
+    if "_" in val:
+        val = val.split("_", 1)[0].strip()
+    if re.match(r"^\d+\.\d+", val):
+        return val
+    m_at = re.search(r"@(\d+\.\d+[^:'\"(\s_]*)$", val)
+    if m_at:
+        return m_at.group(1)
+    m_slash = re.search(r"/(\d+\.\d+[^:'\"(\s_]*)$", val)
+    if m_slash:
+        return m_slash.group(1)
+    return None
+
+
+def _parse_pnpm_dep_groups(block_lines: list[tuple[int, str]], group_indent: int) -> dict[str, str]:
+    """Parse dependencies/devDependencies/optionalDependencies from an importer block."""
+    resolved: dict[str, str] = {}
+    in_group = False
+    pkg_indent: int | None = None
+    current_pkg: str | None = None
+    for indent, stripped in block_lines:
+        if indent == group_indent and stripped.endswith(":"):
+            group_name = stripped[:-1].strip().strip("'\"")
+            in_group = group_name in {"dependencies", "devDependencies", "optionalDependencies"}
+            pkg_indent = None
+            current_pkg = None
+            continue
+        if indent <= group_indent:
+            in_group = False
+            pkg_indent = None
+            current_pkg = None
+            continue
+        if not in_group:
+            continue
+        if pkg_indent is None or indent == pkg_indent:
+            pkg_indent = indent
+            current_pkg = None
+            if ":" not in stripped:
+                continue
+            raw_key, raw_rest = stripped.split(":", 1)
+            pkg_name = raw_key.strip().strip("'\"")
+            rest = raw_rest.strip()
+            if not rest:
+                current_pkg = pkg_name
+            else:
+                ver = _extract_pnpm_version(rest)
+                if ver and pkg_name not in resolved:
+                    resolved[pkg_name] = ver
+        elif current_pkg is not None and indent > pkg_indent and ":" in stripped:
+            field_key, field_val = stripped.split(":", 1)
+            if field_key.strip().strip("'\"") == "version":
+                ver = _extract_pnpm_version(field_val)
+                if ver and current_pkg not in resolved:
+                    resolved[current_pkg] = ver
+    return resolved
+
+
+def _parse_pnpm_importers(text: str) -> dict[str, dict[str, str]]:
+    """Extract per-importer resolved versions from pnpm-lock.yaml (v5, v6, and v9)."""
+    importers: dict[str, dict[str, str]] = {}
+    top_level_lines: list[tuple[int, str]] = []
+    in_importers = False
+    importer_indent: int | None = None
+    current_importer: str | None = None
+    current_block: list[tuple[int, str]] = []
+
+    def flush_importer() -> None:
+        nonlocal current_importer, current_block
+        if current_importer is not None and importer_indent is not None and current_block:
+            group_indent = min(ind for ind, _ in current_block)
+            importers[current_importer] = _parse_pnpm_dep_groups(current_block, group_indent)
+        current_importer = None
+        current_block = []
+
+    for raw_line in text.splitlines():
+        comment_stripped = re.sub(r"\s+#.*$", "", raw_line)
+        stripped = comment_stripped.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(comment_stripped) - len(comment_stripped.lstrip(" "))
+        if indent == 0:
+            if in_importers:
+                flush_importer()
+                in_importers = False
+            if stripped == "importers:":
+                in_importers = True
+                importer_indent = None
+                continue
+        if in_importers:
+            if importer_indent is None:
+                importer_indent = indent
+            if indent == importer_indent and stripped.endswith(":"):
+                flush_importer()
+                raw_imp = stripped[:-1].strip().strip("'\"")
+                norm_imp = raw_imp.replace("\\", "/").strip("/")
+                current_importer = "." if norm_imp in ("", ".") else norm_imp
+                continue
+            if current_importer is not None and indent > importer_indent:
+                current_block.append((indent, stripped))
+        else:
+            top_level_lines.append((indent, stripped))
+
+    if in_importers:
+        flush_importer()
+
+    if "." not in importers and top_level_lines:
+        root_deps = _parse_pnpm_dep_groups(top_level_lines, 0)
+        if root_deps:
+            importers["."] = root_deps
+    return importers
+
+
+def pnpm_lock_versions(
+    lockfiles: list[str],
+    package_names: set[str],
+    project_root: Path | None = None,
+) -> dict[str, str]:
+    """Resolve versions for ``project_root`` from pnpm-lock.yaml (v5, v6, and v9 shapes).
+
+    Prefer the target workspace's ``importers`` entry so sibling workspaces with
+    a different major version cannot shadow or poison this workspace's resolution
+    based on package entry ordering.
+    """
     lock = next((Path(item) for item in lockfiles if Path(item).name == "pnpm-lock.yaml"), None)
     if not lock:
         return {}
@@ -491,6 +618,24 @@ def pnpm_lock_versions(lockfiles: list[str], package_names: set[str]) -> dict[st
         text = lock.read_text(encoding="utf-8", errors="ignore")
     except OSError:
         return {}
+
+    importer_key = "."
+    if project_root is not None:
+        try:
+            rel = project_root.resolve().relative_to(lock.parent.resolve()).as_posix()
+            importer_key = "." if rel in ("", ".") else rel.strip("/")
+        except ValueError:
+            importer_key = "."
+
+    importers = _parse_pnpm_importers(text)
+    if importers:
+        selected = importers.get(importer_key)
+        if selected is None and importer_key != ".":
+            selected = importers.get(".")
+        if selected is not None:
+            return {name: ver for name, ver in selected.items() if name in package_names}
+        return {}
+
     versions: dict[str, str] = {}
     for name in package_names:
         escaped = re.escape(name)
@@ -1056,7 +1201,7 @@ def profile(root: Path) -> dict:
     resolved = package_lock_versions(lockfiles, set(deps), root)
     resolved_source = "package-lock.json" if resolved else None
     if not resolved:
-        resolved = pnpm_lock_versions(lockfiles, set(deps))
+        resolved = pnpm_lock_versions(lockfiles, set(deps), root)
         resolved_source = "pnpm-lock.yaml" if resolved else None
     if not resolved:
         resolved = yarn_lock_versions(lockfiles, set(deps))

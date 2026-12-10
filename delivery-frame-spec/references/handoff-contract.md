@@ -107,7 +107,7 @@
 handoff 只存在于聊天时无法跨会话续跑。规则：
 
 - **每次 emit 并通过校验后，把同一 JSON 落盘**到活跃 change 下的受管附件位：`openspec/changes/<id>/handoff.json`（覆盖写，只保留最新一份；历史链靠 `previous_handoff_id` 与 git 历史追溯）。
-- Explore 无 change 时不落盘（其 handoff 由 frame 在同会话消费；跨会话重启 explore 成本可接受）。
+- Explore 无 change 时不写入 `openspec/changes/`。默认把已校验交接留在对话中：同会话由 Frame 直接消费；会话停点且 `next_skill` 为 `delivery-frame-spec` 时，下一会话凭该交接进入 Frame。`next_skill: null` 是建议结束或前置阻塞，不是待续的 Frame 交接。只有用户点名的临时路径可以另存副本。交接不在下一会话上下文中时，重新探索的成本可接受。
 - 落盘文件是**快照缓存**，不是第二状态源：消费端仍须先做 revision 比对；不一致以 OpenSpec 工件为准并重跑受影响 gate。
 - 新会话进入 plan/execute 且聊天中无 handoff 时：读 `handoff.json` → 校验 → revision 比对 → 通过则继续，否则按 stale 恢复流程。
 

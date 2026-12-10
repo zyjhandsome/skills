@@ -8,7 +8,7 @@ description: >-
   unrelated Java dependency updates.
 metadata:
   author: zyjhandsome
-  version: "1.0.1"
+  version: "1.0.3"
   category: migration
 ---
 

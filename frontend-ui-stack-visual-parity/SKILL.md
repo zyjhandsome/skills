@@ -9,7 +9,7 @@ description: >-
   upgrades, framework path selection, or black-box dual-URL acceptance.
 metadata:
   author: zyjhandsome
-  version: "1.0.0"
+  version: "1.0.2"
   category: parity-qa
 ---
 
