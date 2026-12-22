@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -37,6 +38,24 @@ class ValidateUpgradeSummaryTests(unittest.TestCase):
         self.assertEqual([], MODULE.validate(data, len(raw)))
         self.assertEqual(data["recommended_path"], "host-port-direct")
         self.assertEqual(data["axes"]["topology"], "host-port")
+
+    def test_rejects_retired_paths_and_axes(self) -> None:
+        for path in ("compat-big-bang", "microfrontend-coexist", "deferred-inventory-only"):
+            with self.subTest(path):
+                data = {**self.data, "recommended_path": path}
+                errors = MODULE.validate(data, self.raw_size)
+                self.assertTrue(any(path in e and "not supported" in e for e in errors))
+        for axis, value in (("runtime", "compat"), ("topology", "coexist"), ("build", None)):
+            with self.subTest(axis):
+                data = {**self.data, "axes": {**self.data["axes"], axis: value}}
+                errors = MODULE.validate(data, self.raw_size)
+                self.assertTrue(any(f"axes.{axis}" in e for e in errors))
+
+    def test_rejects_planning_a_migration_build_recipe(self) -> None:
+        text = json.dumps(self.data).replace("manual-vue3-runtime", "vue-compat")
+        errors = MODULE.validate(json.loads(text), self.raw_size)
+        self.assertEqual(1, len(errors), errors)
+        self.assertIn("moves directly to Vue 3: vue-compat", errors[0])
 
     def test_complete_requires_named_recipes(self) -> None:
         self.data["named_recipes"] = []
@@ -88,7 +107,7 @@ class ValidateUpgradeSummaryTests(unittest.TestCase):
     def test_recipe_constraints_reject_cycle(self) -> None:
         self.data["recipe_constraints"] = [
             {"id": "webpack-to-vite", "after": ["manual-router4"], "atomic": "yes"},
-            {"id": "vue-compat", "after": ["first-install"], "atomic": "yes"},
+            {"id": "manual-vue3-runtime", "after": ["first-install"], "atomic": "yes"},
             {"id": "gogocode-element", "after": ["webpack-to-vite"], "atomic": "no"},
             {"id": "manual-router4", "after": ["gogocode-element"], "atomic": "yes"},
         ]
@@ -161,6 +180,18 @@ class ValidateUpgradeSummaryTests(unittest.TestCase):
             ]
         }
         self.assertEqual([], MODULE.validate(self.data, self.raw_size))
+
+    def test_fixture_summaries_carry_the_assertions_of_their_report(self) -> None:
+        for name in ("upgrade-summary.json", "upgrade-summary-host-port.json"):
+            with self.subTest(name):
+                data = json.loads((ROOT / "fixtures" / name).read_text(encoding="utf-8"))
+                report = (ROOT / data["report_path"]).read_text(encoding="utf-8")
+                match = re.search(r"(?m)^- required_behavior_assertions: (.+)$", report)
+                assert match
+                self.assertEqual(
+                    data["ui_behavior_contract"]["required_assertions"],
+                    match.group(1).split(", "),
+                )
 
     def test_residual_audit_summary_fixture_is_valid(self) -> None:
         raw = (ROOT / "fixtures" / "residual-audit" / "upgrade-summary.json").read_bytes()

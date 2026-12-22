@@ -167,30 +167,29 @@
    the `v-slot="{ Component }"` form with the ref moved onto the rendered
    component, plus an assertion that the parent can still reach the page method.
 4. Official docs URLs for the exact interval / library major — start from
-   `official-docs-index.md` (EOL + two-layer modification model + canonical
-   hubs + high-signal checklist), then fetch the linked page; do not invent
-   breaks from memory. Static checklist = candidates; name Migration Build
-   warnings / per-component `compatConfig` as the dynamic backlog (do not run)
+   `official-docs-index.md` (EOL + canonical hubs + high-signal checklist), then
+   fetch the linked page; do not invent breaks from memory. The static checklist
+   gives candidates; each one is closed by an interaction assertion, because a
+   direct upgrade has no runtime layer that reports leftovers
 5. Inference — label explicitly
 
 **Installed target major vs migration document.** A doc URL pins the interval
 being crossed; it never pins what `npm i <pkg>` resolves to. Every package the
 implementation stage will install needs its target major resolved from registry
 metadata at `evidence_as_of` and written into the packet, and any gap between
-that major and the migration-guide interval is itself a recorded decision. Rules
+that major and the migration-guide interval is written down in §7. Rules
 and the `peer_conflicts` obligation: `subsystem-inventory.md`.
 
-**Exact-pin peers.** Some Vue packages peer-depend on an exact version rather
-than a range — `@vue/compat` declares `"vue": "<same exact version>"`, not a
-caret range. Where that holds, "keep `vue` / `@vue/compat` / `@vue/compiler-sfc`
-aligned" stops being a discipline the reviewer must enforce and becomes a
-package-manager-enforced constraint: a mismatched pin fails or warns at install
-time instead of drifting silently. Record which alignment rules are
-tool-enforced and which still need a named validation.
+**Exact-pin siblings.** Vue's own packages pin each other to one exact version,
+not to a range: `vue` depends on `@vue/compiler-sfc` and `@vue/server-renderer`
+that way, and some releases of `@vue/server-renderer` also peer on an exact
+`vue`. A separate pin in `package.json` that drifts from `vue` then installs a
+second copy or fails as a peer conflict. Read the metadata of the selected
+version, and record which alignment rules the package manager enforces and which
+still need a named validation.
 
-Which packages must be aligned depends on the path: `runtime_axis: compat` needs
-`vue` + `@vue/compat` + `@vue/compiler-sfc`; `direct-vue3` needs at least `vue` +
-`@vue/compiler-sfc`; an SSR workspace adds `@vue/server-renderer`. State the set
+`direct-vue3` needs at least `vue` + `@vue/compiler-sfc` on one exact version; an
+SSR workspace adds `@vue/server-renderer`. State the set
 this workspace actually needs in §2, and keep the handoff `frozen` when the
 selected target version is unavailable for any member of it — a partially
 resolvable set is a conflict, not a rounding error.
@@ -200,7 +199,7 @@ resolvable set is a conflict, not a rounding error.
 | Layer | Examples |
 |---|---|
 | 代码 | SFC API breaks, filters, functional components, render `h` |
-| 配置 | alias `vue`→`@vue/compat`, Vite/CLI, env defines |
+| 配置 | Vite/CLI config, `vue` aliases and externals, env defines |
 | 路由 | Router 3→4 history/mode, guards, `*` catch-all |
 | 状态 | Vuex install → Vuex4 / Pinia module map |
 | UI | Element UI→Plus (or peer UI) component/API/CSS |
@@ -319,7 +318,7 @@ Classify each distinct message by where it comes from:
 
 | Emitter | Examples | Why it is upgrade-relevant |
 |---|---|---|
-| Vue core runtime | compat-mode warnings, removed instance APIs, `Runtime directive used on component with non-element root node`, failed component/prop resolution | the framework stating that a construct no longer holds |
+| Vue core runtime | removed instance APIs, `Runtime directive used on component with non-element root node`, failed component/prop resolution | the framework stating that a construct no longer holds |
 | The target UI kit itself | the kit's own deprecation helper firing on every mount of a migrated component (a `type` enum value, a renamed slot) | you migrated *onto* an API the new major already deprecates — see below |
 | Build / style toolchain | style-compiler `@import` deprecation (re-emitted per compile and amplified when injected via `additionalData`), plugin/loader deprecations | the new toolchain's own removal clock, and the highest-volume class |
 | Application code | app-level warn/error | may be pre-existing — the baseline decides, not the reader |
@@ -348,10 +347,12 @@ Rules:
 ## Browser support floor and build entries
 
 §1 must state `browser_support_floor:` from browserslist/`.browserslistrc`
-evidence (or an explicit "no config + Vite modern default, decision needed").
-Vue 3 drops IE11 and Vite's default build target is modern browsers; an
-enterprise floor below that makes `@vitejs/plugin-legacy` (or path rejection)
-a `build`-subsystem decision, not an implementation-stage surprise.
+evidence (or an explicit "no config + Vite modern default"). This is a default,
+never a question. Vue 3 needs native `Proxy`, so it cannot run in IE at all and
+no plugin changes that: treat an IE entry still in the config as a leftover,
+analyze for the remaining browsers, and recommend deleting the entry in the
+`setting:browsers` row. For old browsers that do have `Proxy` but sit below
+Vite's modern target, name `@vitejs/plugin-legacy` in the `build` row.
 
 Multi-page workspaces must carry the inventory `build_entries` evidence
 (`vue.config.js` `pages`, custom entry globs, `public/*.html`, `main*` files)

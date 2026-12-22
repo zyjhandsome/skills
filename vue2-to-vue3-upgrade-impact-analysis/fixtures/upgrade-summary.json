@@ -4,44 +4,54 @@
   "analysis_status": "complete",
   "decision_status": "decided",
   "batch_implementation_gate": "ready",
-  "recommended_path": "compat-big-bang",
+  "recommended_path": "direct-vue3",
   "axes": {
-    "runtime": "compat",
+    "runtime": "direct-vue3",
     "build": "vite",
     "topology": "single-cutover"
   },
   "visual_acceptance_required": "yes",
   "lockfile_status": "present",
   "named_recipes": [
-    "vue-compat",
+    "manual-vue3-runtime",
     "webpack-to-vite",
     "gogocode-element",
     "manual-router4"
   ],
   "named_validations": [
-    "vue-compat: alias vue to @vue/compat then build; fail = missing migration build",
+    "manual-vue3-runtime: install vue@3, switch the entry to createApp, boot dev and build; fail = the entry still calls Vue 2 APIs",
     "webpack-to-vite: vite build; fail = non-zero exit",
     "gogocode-element: primary form/table pages render; fail = Element Plus mapping missing",
     "manual-router4: login redirect and 404 catch-all; fail = Router 4 history/wildcard break",
-    "lane:dev dev server boots and每个入口路由可达; fail = source CJS or MPA URL break invisible to the build",
+    "lane:dev dev server boots and every entry route resolves; fail = source CJS or MPA URL break invisible to the build",
     "lane:build production build + static serve smoke; fail = base/publicPath or entry break invisible to dev",
     "console-baseline: pre-upgrade console capture per route per lane, same capture_conditions; fail = regression vs pre-existing cannot be split later"
   ],
   "runtime_lanes": ["dev", "build"],
   "recipe_constraints": [
     { "id": "webpack-to-vite", "after": ["node-lane"], "atomic": "yes" },
-    { "id": "vue-compat", "after": ["first-install"], "atomic": "yes" },
+    { "id": "manual-vue3-runtime", "after": ["first-install"], "atomic": "yes" },
     { "id": "gogocode-element", "after": ["runtime-cutover"], "atomic": "no" },
     { "id": "manual-router4", "after": ["runtime-cutover"], "atomic": "yes" }
   ],
   "report_path": "fixtures/valid-report-complete.md",
   "inventory_path": "fixtures/inventory.json",
-  "decision_records": ["fixtures/decision-records/migration-path__compat-big-bang.md"],
+  "decision_records": ["fixtures/decision-records/migration-path__direct-vue3.md"],
   "blockers": [],
   "high_risks": ["core-vue", "router", "ui", "build"],
   "ui_visual_risk": {
     "required_states": ["search-default", "table-empty", "table-data", "cell-popper", "icon-toolbar"],
     "recommended_next_action": "run_visual_review"
+  },
+  "ui_behavior_contract": {
+    "required_assertions": [
+      "drawer-open-mounts-child",
+      "dialog-visible-write-back",
+      "pagination-page-change",
+      "select-popper-teleport",
+      "table-size-enum-applies",
+      "popover-reference-element-root"
+    ]
   },
   "next_action": "analysis_complete",
   "generated_at": "2026-08-04T10:00:00+08:00"

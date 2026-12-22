@@ -29,9 +29,9 @@ delivery-explore  →  delivery-frame-spec  →  delivery-plan-tasks  →  deliv
 |------|------|
 | [frontend-dependency-upgrade-impact-analysis](./frontend-dependency-upgrade-impact-analysis/SKILL.md) | 前端依赖升级影响分析：证据驱动的升级/移除/替换决策报告；A→B 迁入时可用 `migration-demand-diff` |
 | [java-dependency-upgrade-impact-analysis](./java-dependency-upgrade-impact-analysis/SKILL.md) | Java/Maven/Gradle 依赖升级影响分析：处置阶梯、owner-first、确认队列决策包 |
-| [vue2-to-vue3-upgrade-impact-analysis](./vue2-to-vue3-upgrade-impact-analysis/SKILL.md) | Vue 2→Vue 3 框架升级影响分析：迁移路径、子系统风险、确认队列；单仓原地升默认 `compat-big-bang`，A→B 分析默认 `host-port-direct` |
+| [vue2-to-vue3-upgrade-impact-analysis](./vue2-to-vue3-upgrade-impact-analysis/SKILL.md) | Vue 2→Vue 3 框架升级影响分析：只做直接升级，覆盖单仓原地升和 A→B；默认值写进报告，最多问三类问题 |
 
-`vue2-to-vue3-upgrade-impact-analysis` 覆盖框架切仓决策（路径三维 + 子系统耦合 + Vue2 API 盘点），不是把 `vue` 当成又一个包来升。包级 from→to 仍走 frontend-dependency。A→B **实施**（改 B、视觉证据、iframe 退出）走下方 `vue2-pages-to-vue3-host-migration`，不要用本 skill 改代码。
+`vue2-to-vue3-upgrade-impact-analysis` 覆盖框架升级决策（子系统耦合 + 依赖就绪度 + Vue2 API 盘点），不是把 `vue` 当成又一个包来升。包级 from→to 仍走 frontend-dependency。A→B **实施**（改 B、视觉证据、iframe 退出）走下方 `vue2-pages-to-vue3-host-migration`，不要用本 skill 改代码。
 
 ### 与 delivery-* 联用（短提示词）
 
@@ -70,7 +70,7 @@ delivery-explore  →  delivery-frame-spec  →  delivery-plan-tasks  →  deliv
 做 Vue2→Vue3 升级影响分析（只出决策包，不改代码/不跑 codemod）。
 项目：<前端 workspace>
 --output-dir <前端 workspace>/.vue2-to-vue3-upgrade-analysis
-# 或多仓：多仓巡检，先候选再问我选批
+# 有多个项目时给父目录，它会列候选并问你分析哪个
 ```
 
 要做到仓内 `verified`（测试 + 需要时的视觉 G9，不含生产发布）：不要把 Frame /
@@ -86,7 +86,7 @@ Plan / Execute 焊进上面这一条。按
 source_root：<Vue2 仓 A>
 implementation_target：<Vue3 host B>
 forbid_source_mutation: yes
-# 默认路径 host-port-direct；compat 非主路径
+# 路径固定为 host-port-direct，不用选
 ```
 
 配套说明：
@@ -344,7 +344,7 @@ vue2-to-vue3-upgrade-impact-analysis/
 ├── agents/
 │   └── openai.yaml
 ├── fixtures/             # 决策包样例（partial / complete / host-port）
-├── references/           # 迁移路径、子系统清单、确认闸门、报告契约等
+├── references/           # 升级路径、子系统清单、决策目录、报告契约等
 ├── scripts/              # preflight / profile_inventory / validate_report
 ├── templates/            # 决策包 / 决策记录中文模板
 └── tests/

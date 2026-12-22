@@ -3,6 +3,7 @@ interface:
   short_description: "Independent Vue2→Vue3 impact analysis and compact outputs"
   default_prompt: >-
     Use $vue2-to-vue3-upgrade-impact-analysis for Vue 2 to Vue 3 framework
-    upgrade impact analysis, multi-repo inventories, A→B host-port path decisions,
-    or Vue 3 residual audits. Always load SKILL.md first and follow its staged
-    reference loads and confirmation gates; analysis only — name migration recipes, never run them.
+    upgrade impact analysis: one workspace upgraded in place, or a source A moved
+    into an existing Vue 3 host B. Always load SKILL.md first and follow its staged
+    reference loads; use its defaults and ask only the questions it lists.
+    Analysis only — name migration recipes, never run them.

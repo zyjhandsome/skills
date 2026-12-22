@@ -16,31 +16,28 @@ Run before any analysis write. Prefer `scripts/preflight.py`.
   contract includes `.nvmrc`, `.node-version`, Volta, `engines.node`, CI
   workflow/setup-node, Docker/devcontainer base image, and deployment build
   settings when present; do not reduce it to `package.json#engines.node`.
-- Multiple lockfiles → record; ambiguous manager → ask `confirm:package-manager:<pm>`
+- Multiple lockfiles → record; pick the manager by the default order in
+  `user-decision-catalog.md` (`packageManager` field, CI, sibling lock). Do not ask
 - Package-manager detection can pass without a lockfile; consume
   `profile_inventory.py`'s `lockfile_status` separately and keep handoff frozen
   for `absent` / `unparsed`
-- Multiple frontend workspaces → ask `confirm:workspace:<workspace_id>` (not exit `5`)
-- Network: npm registry HEAD + `https://v3-migration.vuejs.org/` HEAD in same wave; dual failure → offline confirm gate below (not tool-preflight failure)
+- Multiple Vue 2 workspaces and none named → ask which one (not exit `5`)
+- Network: npm registry HEAD + `https://v3-migration.vuejs.org/` HEAD in same wave;
+  see below (a network failure is not a tool-preflight failure)
 
-These are Wave 0 setup confirms, not queue units. Options, recommendations and
-reply strings: `user-decision-catalog.md`; wording: `next-action-choice-menus.md` §D.
+## When the network is down
 
-## Offline confirm gate
+The two probes cover the two sources every version claim rests on. Record what
+happened and keep going; there is no question to ask.
 
-Both probes failing is not a tool failure, so it does not exit `5` — but it does
-remove the two evidence sources this skill's version claims rest on. Stop and
-ask; do not pick for the human:
-
-| Answer | `network_mode` | Effect |
+| Probes | `network_mode` | What to write |
 |---|---|---|
-| `defer` (**recommended**) | — | Stop at profiling; no report. Restore network and rerun — an offline packet's path choice rests on recalled version facts |
-| `confirm:network-mode:offline` | `offline` | Write the packet, but every version / breaking-change claim is labelled inference, each intended URL is still listed unverified (`official-docs-index.md`), and `target_node_requirement` stays `unknown` unless a cached registry copy is cited — so `batch_implementation_gate` stays `frozen` |
-| `confirm:network-mode:partial` | `partial` | Only when exactly one plane failed; name which one and which claims it degrades |
+| Both pass | `online` | Normal packet |
+| Exactly one fails | `partial` | Normal packet. §10 names the failed source and the claims it weakens |
+| Both fail | `offline` | `analysis_status=partial`, gate `frozen`. Label every version and breaking-change claim as inference and list each intended URL as unverified (`official-docs-index.md`). `target_node_requirement` stays `unknown` unless a cached registry copy is cited |
 
-`network_mode=offline` never upgrades to `ready` on its own: `unknown` target
-Node and unverified `engines.node` are frozen conditions regardless of how the
-queue was answered.
+An `offline` packet never becomes `complete` or `ready`. Tell the user which
+parts need a rerun once the network is back.
 
 ## Node is a two-plane decision
 
@@ -67,24 +64,39 @@ Compute the satisfiable intersection, preserving disjoint semver ranges such as
 `^20.19.0 || >=22.12.0`; do not reduce them to a misleading single integer.
 
 The intersection is a **range**; `.nvmrc`, `engines.node`, CI setup-node, the
-Docker base image and the deployment builder each hold **one value**. Picking
-that value is a human decision (`confirm:node-target:<version>`), recorded in §1
-as `selected_node_version:`. Leaving it to implementation is how the declaration
-surfaces drift apart — each one gets filled by whoever touched it. Then classify:
+Docker base image and the deployment builder each hold **one value**. Pick that
+value here and record it in §1 as `selected_node_version:`; leaving it to
+implementation is how the declaration surfaces drift apart. It is a default, not
+a question: keep the current Node when it satisfies the range, otherwise take the
+latest patch of the Active LTS line inside the range that is maintained longest,
+computed from the official release schedule at `evidence_as_of`. "Current" means
+what the project declares, not the analyst's machine; only when nothing declares
+a Node version, use the host Node and label it inference. Then classify:
 
 | `node_compatibility_status` | Meaning | Handoff effect |
 |---|---|---|
 | `compatible` | one supported Node range covers current baseline and target toolchain | may proceed |
-| `upgrade-required` | target floor is higher, but a staged or temporary dual-Node route is selected | `build` is High + `required_for_path=yes`; ask **both** `confirm:node-target:<version>` and `confirm:node-strategy:<value>` (`next-action-choice-menus.md` §E) |
+| `upgrade-required` | target floor is higher, but a staged or temporary dual-Node route is selected | `build` is High + `required_for_path=yes`; `selected_node_version` is mandatory and the strategy defaults to `upgrade-before-vue` |
 | `conflict` | current and target contracts have no proven transition | frozen |
-| `unknown` | target versions/engines or current baseline evidence are insufficient | frozen |
+| `unknown` | target versions or their `engines.node` could not be resolved | frozen |
+
+A declared version is enough to classify the current plane. Whether the old code
+really builds there is the first implementation check; name it in §8.
 
 Allowed `node_transition_strategy` values are `same-node`,
 `upgrade-before-vue`, `temporary-dual-node`, `blocked`, and `undecided`.
 For `upgrade-before-vue`, name a pre-change build/test under the target Node as
-implementation evidence. For `temporary-dual-node`, name both lanes, their
-owners (local/CI/container/deploy), the cutover condition, and removal
-condition. Never silently change only the analyst's local Node.
+implementation evidence.
+
+An old toolchain may not run on the target Node. webpack 4 (Vue CLI 4) can fail
+on Node 17+ with `ERR_OSSL_EVP_UNSUPPORTED`, and `node-sass` supports only
+certain Node majors. When the repo has such a toolchain, keep
+`upgrade-before-vue`, name the workaround to try first
+(`NODE_OPTIONS=--openssl-legacy-provider` for webpack 4), and name
+`temporary-dual-node` as the fallback: old Node for the baselines and the current
+release, target Node from the cutover on. Do not ask. A dual-node plan names both
+lanes, their owners (local/CI/container/deploy), the cutover condition, and the
+removal condition. Never silently change only the analyst's local Node.
 
 ## Exit codes (`preflight.py`)
 
@@ -98,12 +110,7 @@ condition. Never silently change only the analyst's local Node.
 
 1. Run preflight with `--project-root`.
 2. On exit `5`: list missing probes in Chinese; set mental `analysis_status=blocked`; stop.
-3. On exit `0`: proceed to inventory / analysis. Collect every triggered Wave 0
-   confirm — output dir, workspace, package manager, network mode, browser
-   floor, scope, target versions, and when `upgrade-required` both
-   `confirm:node-target:<exact version recomputed at evidence_as_of>` and
-   `confirm:node-strategy:…` — and ask them in **one** message with
-   recommendations attached, rather than interrupting once per probe. If the
-   chosen target versions change, recompute the exact Node version and re-ask
-   `confirm:node-target`. The recommended reply token carries that concrete
-   version. Do not hardcode a version in this file.
+3. On exit `0`: proceed to inventory and analysis with the defaults from
+   `user-decision-catalog.md`. Stop for an answer only when the project itself is
+   ambiguous. If the chosen target versions change later, recompute
+   `selected_node_version`. Do not hardcode a version in this file.

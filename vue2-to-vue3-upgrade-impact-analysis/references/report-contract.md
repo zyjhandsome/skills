@@ -6,27 +6,19 @@
 - `upgrade-summary.json`（必填，≤12 KiB）
 - `inventory.json`（执行 profile 时必填）
 - `decision-records/migration-path__<path-id>.md`（路径单元必填）
-- `decision-records/subsystem__<subsystem-id>.md`（每个进入 §7 的子系统必填；medium/low 不会因此被强制进队）
+- `decision-records/subsystem__<subsystem-id>.md`（每个 High/blocker 或 `required_for_path=yes` 的子系统必填；
+  其余子系统、设置、包和行为只在 §7 占一行，不产生记录）
 
 语言：可见正文默认简体中文；枚举、包名、版本、路径、命令、URL 保持英文原文。
 
 ## 报告目录解析
 
-1. 显式 `--output-dir`（调用里已出现即确认，不必再问 `confirm:output-dir`）
-2. 否则默认候选：`<project-root>/.vue2-to-vue3-upgrade-analysis`
+1. 显式 `--output-dir`
+2. 否则用默认目录 `<project-root>/.vue2-to-vue3-upgrade-analysis`；A→B 时 `<project-root>`
+   指目标仓 B（`implementation_target`），不往 A 里写任何文件
 
-硬规则：输出目录只属于本 Skill。调用已含 `--output-dir <path>` 视为已确认；否则须复述绝对路径并得到 `confirm:output-dir` 后再写。路径未确认前只读分析、禁止写入。口语「写到仓库」无效。
-
-## Wave 0 设置确认记在哪
-
-`confirm:<topic>` 家族（输出目录、workspace、包管理器、`network_mode`、
-`browser_support_floor`、`behavior_parity_required`、`batch_scope`、目标版本钉、
-`node_transition_strategy`；清单见 `user-decision-catalog.md`）**不新增字段、不进
-§7、不产生 Decision Record**——它们改写的是本契约已有的状态表与 §1 锚点。
-
-§1 可另起一行 `设置确认:`，逐项记「字段 ← 用户原样 token」。该行不是校验器强制项，
-但它是事后区分「用户定的」与「分析器默认的」唯一证据；缺这行时，§1 里每个本可由
-用户决定的值都必须自证是默认值还是确认值。
+用户用平常的话指定了位置，等同于给了 `--output-dir`。都没给时直接写默认目录，并在回复里报出绝对路径，不必先问：目录独立，删掉即可
+还原。输出目录只属于本 Skill；自己管理证据目录的上层流程必须显式传 `--output-dir`。
 
 ## 多批次布局
 
@@ -35,7 +27,7 @@
 | 1 | 报告在证据目录根 |
 | ≥2 | `<entry-kind>/<workspace-slug>__variant-<build-variant>__scope-<batch-scope>/vue2-to-vue3-upgrade-report.md` + 根 `BATCH-INDEX.md` |
 
-`entry-kind`：`workspace` / `inventory` / `host-port`
+`entry-kind`：`workspace` / `host-port`（多仓清单只在对话里列候选，不产生报告包）
 
 ## 顶层状态字段
 
@@ -62,9 +54,9 @@
 `batch_implementation_gate=ready` 额外要求：§1 的结构化字段必须为
 `lockfile_status: present`；`absent` / `unparsed` 一律保持 `frozen`。每个
 High/blocker 与每个 `required_for_path=yes` 均为 `decided`（`deferred` 只允许
-`complete`+`frozen`）。只做摸底、不交接实施时，`analysis_status=partial` 且
-`batch_implementation_gate=frozen` 是合法终态：未确认行保持 `ready`/`pending`，未决分叉写
-`undecided`。不要为此新增 `confirm:` 主题。`complete` 仍要求队列清空。
+`complete`+`frozen`）。`network_mode: offline` 时不得写 `complete`，gate 保持 `frozen`。
+只做摸底、不交接实施时，`partial` + `frozen` 是合法终态，未答的行保持 `needs_user`。
+各种情况对应的顶层状态见 `user-decision-catalog.md` 的「状态」。
 
 `upgrade-summary.json` 额外必填（仍 ≤12 KiB；不得出现 `required_skill` /
 `consumer_skill` / `handoff_skill`）：
@@ -73,12 +65,13 @@ High/blocker 与每个 `required_for_path=yes` 均为 `decided`（`deferred` 只
 |---|---|
 | `lockfile_status` | `present` / `absent` / `unparsed`（与 §1 一致；`ready` 时必须 `present`） |
 | `entry_mode` | 可选 `upgrade`（缺省）/ `residual-audit`；与 `recommended_path` 双向一致 |
-| `named_recipes` | 配方 id 字符串数组（≤20）。`complete` 且路径不是 `deferred-inventory-only` / `residual-audit` 时非空 |
+| `named_recipes` | 配方 id 字符串数组（≤20）。`complete` 且路径不是 `residual-audit` 时非空。升级包不得出现 `vue-compat` |
 | `named_validations` | 实施期验证短句数组（≤20）。`complete` 时非空，且能对应 `named_recipes`；每条运行面各需一条带 `lane:<name>` 标记的验证；提出了代码改动时必须有一条含 `console-baseline` |
 | `runtime_lanes` | 运行面数组，取值 `dev` / `build` / `preview` / `ssr`。提出了代码改动（`named_recipes` 非空）时必填非空 |
 | `ui_behavior_contract` | 可选对象；报告 §5 写了该块时必填。`required_assertions` 为 3..20 条具体断言 |
 | `recipe_constraints` | 对象数组（≤20）：`id` / `after` / `atomic`，可选 `overlaps_with`。`complete` 且 `named_recipes` 非空时必填 |
-| `next_action` | `complete` → `analysis_complete`；`needs_choice` 不得用 `analysis_complete` |
+| `decision_records` | 每份决策记录的路径，与 `decision-records/` 里的文件一一对应。写绝对路径；相对路径按校验时的 cwd 解析，不是相对本文件 |
+| `next_action` | `complete` → `analysis_complete`；`needs_choice` → `answer_open_questions`，不得用 `analysis_complete` |
 
 `recipe_constraints` 记录**顺序与原子性**，不是任务排期：
 
@@ -112,7 +105,7 @@ High/blocker 与每个 `required_for_path=yes` 均为 `decided`（`deferred` 只
 4. 子系统影响清单
 5. 分层影响分析
 6. 风险分级
-7. 确认队列
+7. 决策清单
 8. 验证矩阵
 9. 回滚与责任人
 10. 未决问题与证据缺口
@@ -131,26 +124,27 @@ High/blocker 与每个 `required_for_path=yes` 均为 `decided`（`deferred` 只
   `repo_revision` / `vue_major` / `builder` / `ui_stack`，漂移即判定分析 stale、
   回炉重跑，不得沿用旧包。`inventory.json` 的 `repo_revision` 与 §1 不一致时
   校验器直接报错（stale analysis packet）。
-- `browser_support_floor:` browserslist / `.browserslistrc` 原文，或明确写
-  「无配置 + Vite 默认 modern target 需决策」。Vue 3 不支持 IE11、Vite 默认
-  target 为现代浏览器；企业内网旧浏览器约束可一票否决 direct 路径，必须在
-  `build` 子系统决策中给出 target / `@vitejs/plugin-legacy` 结论。
+- `browser_support_floor:` browserslist / `.browserslistrc` 原文；没有配置就写
+  「无 browserslist 配置；Vite 默认 modern target（不含 IE11）」。两种情况都不用问。
+  原文里还写着 IE 时照抄，并注明「遗留配置，Vue 3 不支持」；§7 的 `setting:browsers` 仍写
+  `默认采用` 现代浏览器，`依据` 里建议删掉那一条。
 
 **已是 Vue3 的入口规则：** 画像 `vue_major` 为 `3`（或大面积 Vue3 源码与 Vue2
-基线描述矛盾）时，不得按 Vue2 基线模板产出 `complete` 报告。只允许二选一：
-`analysis_status=blocked` 并声明「非 Vue2 仓」，或按下面的残留审计形态产出。
+基线描述矛盾）时，不得按 Vue2 基线模板产出 `complete` 报告。默认在对话里说明后停止，
+不写任何文件；用户主动要求时，才按下面的残留审计形态产出。
 `inventory.json` `vue_major=3` 而报告 `complete` 且状态表未写
 `entry_mode: residual-audit` 时，校验器报错。
 
 ### residual-audit（残留审计形态）
 
 已是 Vue3 的仓没有 cutover 可规划，所以本形态把「升级路径机器」换成「上一轮迁移
-留下了什么」。它是一条**可写**的路，不是只被允许提及的词：
+留下了什么」。只在用户主动要求时才写：§7 的 path 行必须是
+`用户决定` 并引用用户原话。没有这句话就停下，不写报告。
 
 - 状态表加一行 `entry_mode | residual-audit`。该字段缺省即 `upgrade`，所以此前
   写的所有升级包依然合法；写了就必须与路径 id 双向一致。
-- §3 `推荐路径 id：residual-audit`。该 id 不吃三轴 preset（现有三轴照写，但描述的是
-  **当前观测到的现状**，不是提议的切换），也不要求 `default_path_deviation`。
+- §3 `推荐路径 id：residual-audit`。三轴照写，但描述的是**当前观测到的现状**，不是提议的
+  切换。
 - §1 的 Node 矩阵照写，但 `analysis_status=complete` 不再要求解析出目标 Node
   ——本形态不提议更换工具链。
 - §5 必须出现 `### residual_findings`，五个标记均非占位：
@@ -172,7 +166,7 @@ High/blocker 与每个 `required_for_path=yes` 均为 `decided`（`deferred` 只
 - `current_node_contract:` 当前项目 pins / `engines` / CI / 容器 / 部署声明的综合结论
 - `current_node_evidence:` 逐项来源，并区分“声明”与“已知绿色基线”
 - `target_node_requirement:` 已选目标工具链精确版本的 `engines.node` 可满足交集
-- `target_node_sources:` `package@version → engines.node`（无字段也要明确写）及官方/registry 证据
+- `target_node_sources:` `package@version → engines.node`（无字段也要明确写）及官方/registry 证据，至少一个完整的 `https://` URL
 - `node_compatibility_status:` `compatible` / `upgrade-required` / `conflict` / `unknown`
 - `node_transition_strategy:` `same-node` / `upgrade-before-vue` /
   `temporary-dual-node` / `blocked` / `undecided`
@@ -184,9 +178,8 @@ High/blocker 与每个 `required_for_path=yes` 均为 `decided`（`deferred` 只
   没有任何声明面被改写，可写当前基线版本或省略。
 
 `target_node_requirement` 必须保留完整 semver 联合范围，不能把
-`^20.19.0 || >=22.12.0` 简化为“Node 20+”。非
-`deferred-inventory-only` 的 `analysis_status=complete` 不允许目标要求或
-`node_compatibility_status` 仍为 `unknown`。
+`^20.19.0 || >=22.12.0` 简化为“Node 20+”。`analysis_status=complete` 不允许目标要求或
+`node_compatibility_status` 仍为 `unknown`（`residual-audit` 除外）。
 `node_compatibility_status=conflict|unknown` 时 handoff gate 必须 `frozen`；
 `upgrade-required` 时 §4 的 `build` 必须为 `high|blocker`、
 `required_for_path=yes`，并按普通 High 子系统进入 §7 与 Decision Record。
@@ -201,42 +194,29 @@ High/blocker 与每个 `required_for_path=yes` 均为 `decided`（`deferred` 只
 - **双根 lock：** 写 `source_lockfile_status:`（A，只读画像）与
   `host_lockfile_status:`（B）。`lockfile_status` 在 host-port **默认等于
   `host_lockfile_status`**（实施落点 B 的可复现性）。A 无 lock 不得单独把
-  handoff 永久冻死——若 B lock=`present` 且队列已清，gate 可为 `ready`；
+  handoff 永久冻死——若 B lock=`present` 且该定的都已定，gate 可为 `ready`；
   若 B lock 非 `present`，gate 必须 `frozen`。
 
 章节「3. 推荐迁移路径」必须出现字面：`Composition API 全仓重写：另立项，本次不评估工作量`。
-章节「3」必须出现 `推荐路径 id：<path-id>`，且 `<path-id>` ∈
-`compat-big-bang` / `direct-vue3` / `host-port-direct` / `microfrontend-coexist` /
-`deferred-inventory-only` / `residual-audit`（最后一个仅限
-`entry_mode: residual-audit`）。
-章节「3」必须出现三轴标记（取值见 `migration-path-ladder.md`）：
+章节「3」必须出现 `推荐路径 id：<path-id>`，取值由入口决定（见
+`migration-path-ladder.md`）：
 
-- `runtime_axis:` `compat` / `direct-vue3`
-- `build_axis:` `vite` / `cli5-webpack5` / `existing-vite`
-- `topology_axis:` `single-cutover` / `coexist` / `host-port`
+| 入口 | 路径 id | `runtime_axis:` | `build_axis:` | `topology_axis:` |
+|---|---|---|---|---|
+| 原地升级 | `direct-vue3` | `direct-vue3` | `vite` / `cli5-webpack5` / `existing-vite` | `single-cutover` |
+| A→B | `host-port-direct` | `direct-vue3` | 优先 `existing-vite` | `host-port` |
+| 残留审计 | `residual-audit`（仅限 `entry_mode: residual-audit`） | `direct-vue3` | 现状 | 现状 |
+
+三个轴标记都必须写出来。校验器拒绝路径 id 与轴不一致的报告，也拒绝任何打算使用
+`@vue/compat` 的升级包；写「不使用」不受影响。§7 唯一 path 行的 id 必须与 §3 相同。
 
 §4 的 `ui` 行为 `in_scope` 且就绪度是 `replace` 或 `needs-major` 时（UI 库整体替换
 或大版本跨越），章节「3」必须额外出现：
 
-- `ui_cutover_staging:` `with-runtime`（UI 库与 runtime 同批切换）或 `after-runtime`
-  （runtime 先切、UI 库单独成步）。这不是排期，而是爆炸半径的主导变量：同批切换时
-  Vue core 改写与 UI 库改写会落在同一批调用点上，两个各自正确的改写合起来可能是错的
-  （见 `named-migration-recipes.md` 的 Recipe intersections）。校验器只认这两个取值，
-  取值后的中文理由可直接续写。
-
-`topology_axis: single-cutover` 且 `runtime_axis: direct-vue3` 时（单仓原地升但推翻了
-`compat-big-bang` 默认），章节「3」必须额外出现 `default_path_deviation:`，写明默认
-路径本可吸收什么（compat 对 `.sync`、filters、已移除实例 API 等静默失效族的兜底）、
-为什么本次不需要或不值得，以及改由什么验证承接。禁止占位。
-
-三轴须与 path preset 一致（例如 `compat-big-bang` ⇒ `runtime_axis: compat` +
-`topology_axis: single-cutover`；`host-port-direct` ⇒ `runtime_axis: direct-vue3` +
-`topology_axis: host-port`；`build_axis` 对 host-port 优先 `existing-vite`）。
-`topology_axis: host-port` **禁止** `runtime_axis: compat` 作为主路径；§3 不得在未
-写明「非主路径/禁止」的情况下推广 `@vue/compat` / `vue-compat`。
-非默认轴组合须改选匹配的 path id，或 Wave 1 走 `other` 后把最终 path id /
-轴写进 Decision Record——校验器拒绝 preset 与轴互相矛盾的报告。
-§7 唯一 path 行的 id 必须与 §3 `推荐路径 id` 相同。
+- `ui_cutover_staging: with-runtime`。只有这一个取值：Vue 2 的 UI 库不能在 Vue 3 上运行，
+  必须与运行时同一次切换。代价是 Vue core 改写与 UI 库改写落在同一批调用点上，两个各自正确
+  的改写合起来可能是错的（见 `named-migration-recipes.md` 的 Recipe intersections），所以
+  §8 必须单列交集验证。取值后可直接续写中文理由。
 
 当 §2 出现 UI-kit、Tailwind/reset、表格/editor/tree/DAG 等视觉触发包，或
 源码证据命中 scoped-style/fallthrough/theme/Teleport 风险时，状态表必须写
@@ -298,7 +278,9 @@ summary 的 `ui_behavior_contract.required_assertions` 必须同时给出（3..2
 - lockfile 缺失或未解析时的版本复现风险
 - `model:` 选项（自定义 v-model；必须区分父级 v-model 消费的「活」选项与
   显式 `:prop` 绑定的「死」选项，活选项标 blocker——Vue3 下静默失效不报错）
-- `.native` / keyCode 修饰符（Vue3 移除后静默失效，build 不报错）
+- `.native` / keyCode 修饰符（build 都不报错，会不会失效要看写法。`@keyup.13` 这类数字键、
+  没带具体按键的 `@keyup.native` 不再触发；`@keyup.enter.native`、`@click.native` 通常仍会
+  触发，除非目标组件在 `emits` 里声明了同名事件，或没把 attrs 透传到根元素。都应删掉 `.native`）
 - `emits` 声明与事件双触发（未声明 emit 走 attrs fallthrough 触发两次）
 - `Vue.component` / `Vue.directive` / `Vue.mixin` 全局注册与自定义指令钩子改名
 - `<transition>` 过渡类名（`v-enter` → `v-enter-from`；动画静默失效）
@@ -358,44 +340,10 @@ summary 的 `ui_behavior_contract.required_assertions` 必须同时给出（3..2
 §4 必须覆盖默认子系统全集（`core-vue` / `router` / `build` / `store` /
 `ui` / `test` / `lint-ide` / `i18n-plugins` / `composition-existing` /
 `blockers`）；不适用者标 `not_applicable`，不得省略。
-§4 中每个 `risk` 为 `high`/`blocker` 且非 `not_applicable` 的子系统，以及每个 `required_for_path=yes` 行，必须出现在 §7 确认队列；`analysis_status=complete` 时，§7 中**每个**单元都须有对应 decision record。medium/low 未进队时不产生记录，也不要求其内部分叉。
+§4 中每个 `risk` 为 `high`/`blocker` 的 `in_scope` 子系统，以及每个
+`required_for_path=yes` 行，必须出现在 §7；`analysis_status=complete` 时，它们和路径都须有
+对应的 decision record。其余子系统不产生记录。
 `in_scope` 且 `high`/`blocker` 的行必须 `required_for_path=yes`。
-路径未 `decided` 前，子系统行不得为 `ready`。
-
-## 子系统内部取舍记在哪
-
-`proceed:subsystem:<id>` 只回答「这次带不带它一起改」。若该子系统还有一个**分叉**
-（router 装 v4 还是 v5、store 保留 Vuex 4 还是迁 Pinia、UI 库与 runtime 同批还是
-分步、vue-i18n 用 legacy 还是 composition mode、每个 residual blocker 是
-replace/fork/remove/defer），那是另一个决策，用 `confirm:` 家族单独问，取值写进
-§4 该行的「说明」、对应 `decision-records/subsystem__<id>.md` 的「当前结论」和
-`分叉人工答复`。`人工答复` 仍只保存 `proceed:subsystem:<id>`，不得把两个决策揉成一个字段。
-清单与建议项见 `user-decision-catalog.md` D15–D20。
-
-分叉未答复时，该子系统的 `decision-records` 不得写成已定结论，§4 说明须写
-`<分叉项>: undecided`，且该行不得 `decided`——一个 `proceed` 顶两个决策，正是
-「用户以为只批了范围，实施期却发现库也被换了」的来源。
-
-**这条由校验器强制。** §7 队列行一旦 `decided`，§4 该行「说明」必须带上对应 marker，
-Decision Record 的 `分叉人工答复` 还必须带上与 marker **精确对应**的 `confirm:` token；
-缺值、取值非法、token 缺失或两边不一致都直接报错（`residual-audit` 入口豁免——它不装包，没有分叉）：
-
-| 子系统 | marker | 合法取值 |
-|---|---|---|
-| `router` | `router_major:` | `4` / `5` |
-| `store` | `store_target:` | `vuex4` / `pinia` |
-| `i18n-plugins` | `i18n_mode:` | `legacy` / `composition` |
-| `test` | `test_runner:` | `keep` / `vitest` |
-
-marker 写在说明里，例如「已 proceed；`router_major: 4`」，对应 DR 必须写
-`分叉人工答复: confirm:router-major:4`。`ui` 不在此表：它的分叉是 §3 的
-`ui_cutover_staging`，DR token 同样会与它交叉校验。
-
-§2 每个 `unknown` 包在 `analysis_status=complete` 前必须有且仅有一个明确 owner，owner 的
-§4 说明记录 `confirm:blocker:<pkg>:<replace|fork|remove|defer>`，其 §7 行为 `decided`，
-同一 token 写进 owner DR 的 `分叉人工答复`。没有已证明的专属 owner 时，owner 必须是
-`blockers`。`:defer` 是已记录的用户选择，但不得得到 ready gate。所以
-`i18n_mode: legacy` 不能顺带决定一个残余组件包如何处理。
 
 ## 仓画像表列（§2）
 
@@ -416,15 +364,51 @@ marker 写在说明里，例如「已 proceed；`router_major: 4`」，对应 DR
 §4 中 `in_scope` 且命名配方不是 `—` 的每一配方 id，必须在本表出现至少一行。
 实施期命令本阶段不执行；禁止空行或 `待补` / `tbd`。
 
-## 确认队列表列（§7）
+## 决策清单表列（§7）
 
-`单元 | 类型 | 状态 | 问题 | 选项`
+`决策项 | 类型 | 状态 | 来源 | 决定 | 依据`
 
-- 类型：`path` / `subsystem`（**只有这两个**；Wave 0 确认不占队列行）
-- 状态：`ready` / `pending` / `blocked` / `decided` / `deferred`
-- 路径选项须含 `proceed:path:` 形式；子系统含 `proceed:subsystem:`
-- `选项` 列须把建议项写在第一位，并保持可原样复制；`defer` / `other` 的后果见
-  `user-decision-catalog.md`
+这张表回答两件事：定了什么、谁定的。什么该问、默认值是什么，见 `user-decision-catalog.md`。
+
+### 要有哪些行
+
+| 类型 | 决策项 | 什么时候必须有 |
+|---|---|---|
+| `path` | `path:<id>` | 恰好一行 |
+| `setting` | `setting:project`、`setting:output-dir` | 总是 |
+| `setting` | `setting:package-manager`、`setting:browsers`、`setting:node`、`setting:target-versions` | 升级包 |
+| `subsystem` | `subsystem:<id>` | High/blocker、`required_for_path=yes`，以及 `in_scope` 的 `router` / `store` / `i18n-plugins` / `test` |
+| `package` | `package:<npm 包名>` | §2 就绪度为 `unknown` 的每个包 |
+| `behavior` | `behavior:<slug>` | 某个行为变化确定避免不了 |
+
+§2 的 `unknown` 在报告里指：查过 registry 和上游，源码确实在用，仍没有可靠的 Vue 3 替代。
+画像脚本输出的 `unknown` 只表示还没查，不能原样抄进来。
+
+### 状态与来源
+
+- 状态：`decided` / `needs_user` / `blocked` / `deferred`
+- 来源：`decided` 写 `默认采用` 或 `用户决定`；`deferred` 只能是 `用户决定`；其余写 `—`
+- `用户决定` 的「依据」必须用「…」引用用户原话
+- 用户在请求里点名的项目、目标仓或输出目录写 `用户决定`；自己推出来的才写 `默认采用`
+- `package` 与 `behavior` 不能是 `默认采用`，定了就必须是 `用户决定`
+- 有 `needs_user` 行，当且仅当 `decision_status: needs_choice`
+- `behavior_parity_required: no`，当且仅当有一行 `behavior` 已定为 `accept`
+
+### 「决定」怎么写
+
+行定了之后，下面这些必须带上取值；`needs_user` 行写建议。
+
+| 决策项 | 写法 |
+|---|---|
+| `subsystem:router` | `router_major: 4` 或 `5` |
+| `subsystem:store` | `store_target: vuex4` 或 `pinia` |
+| `subsystem:i18n-plugins` | `i18n_mode: legacy`、`composition` 或 `none`（没用 vue-i18n） |
+| `subsystem:test` | `test_runner: keep` 或 `vitest` |
+| `package:<包名>` | 以 `replace` / `fork` / `remove` 开头，接具体做法 |
+| `behavior:<slug>` | 以 `accept` / `keep` 开头，接具体内容 |
+
+纳入某个子系统和它的取值写在同一行，例如「纳入；`store_target: vuex4`」。同一取值若也写进
+decision record，两处必须一致。`i18n_mode` 只管 vue-i18n，不能顺带决定另一个组件包怎么处理。
 
 ## 校验
 

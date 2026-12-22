@@ -12,8 +12,7 @@
 | 兼容性证据（URL） | |
 | 已命名验证项 | |
 | 回滚触发条件 + 恢复目标 | |
-| 责任人 | |
-| 推荐确认选项 | proceed:path:… / proceed:subsystem:… / defer / other |
-| 确认队列状态 | ready / pending / blocked / decided / deferred |
-| 人工答复 | |
-| 分叉人工答复 | 精确 `confirm:` token；无分叉时填 `—` |
+| 责任人 | 待指定 |
+| 决策状态 | decided / needs_user / blocked / deferred（与 §7 相同） |
+| 决策来源 | 默认采用 / 用户决定 / —（与 §7 相同） |
+| 用户原话 | `用户决定` 时照抄 §7 引用的原话；否则填 `—` |

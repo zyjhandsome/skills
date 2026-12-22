@@ -21,7 +21,7 @@
 | summary_path | 实际输出目录/upgrade-summary.json |
 | visual_acceptance_required | yes / no |
 
-**横幅：** （待补证据 / 待人工确认·下一动作=提问 / 分析完成·handoff only·实施需另授权）
+**横幅：** （还差 N 个问题要用户回答：… / 待补证据：… / 分析完成·handoff only·实施需另授权）；其余均已采用默认值，见 §7
 
 ## 1. 基线与假设
 
@@ -41,10 +41,10 @@
 - source_lockfile_status: present / absent / unparsed（host-port 必填，只读画像 A）
 - host_lockfile_status: present / absent / unparsed（host-port 必填；`lockfile_status` 与它相同）
 - repo_revision:（git HEAD commit 或无 git 时的关键文件 digest；分析包绑定此仓库状态，下游须核对漂移）
-- browser_support_floor:（browserslist / .browserslistrc 原文，或「无配置 + Vite 默认 modern target 需决策」；Vue3 不支持 IE11）
+- browser_support_floor:（browserslist / .browserslistrc 原文，或「无 browserslist 配置；Vite 默认 modern target（不含 IE11）」）
 - evidence_as_of: YYYY-MM-DD（可与状态表一致复述）
 - 构建变体 / 批次范围：
-- 入口：workspace / inventory / host-port
+- 入口：workspace / host-port
 - source_root:（host-port 必填 = A）
 - implementation_target:（host-port 必填 = B）
 - forbid_source_mutation: yes（host-port 必填）
@@ -57,29 +57,27 @@
 | 包名 | 当前版本 | Vue3 就绪度 | 建议 | 证据 |
 |---|---|---|---|---|
 
-`unknown` 包在 complete 前必须由唯一 §4 owner 记录
-`confirm:blocker:<pkg>:<replace|fork|remove|defer>`；无已证明专属 owner 时归 `blockers`。
+`unknown` 只留给查过之后仍没有可靠 Vue 3 替代、且源码在用的包；每个都要在 §7 有一行
+`package:<包名>`。
 
 ## 3. 推荐迁移路径
 
-- 推荐路径 id：`compat-big-bang` / `direct-vue3` / `host-port-direct` / `microfrontend-coexist` / `residual-audit`（仅 entry_mode=residual-audit） / …
-- runtime_axis: compat / direct-vue3
+- 推荐路径 id：`direct-vue3`（原地升级）/ `host-port-direct`（A→B）/ `residual-audit`（仅 entry_mode=residual-audit）
+- runtime_axis: direct-vue3
 - build_axis: vite / cli5-webpack5 / existing-vite
-- topology_axis: single-cutover / coexist / host-port
-- ui_cutover_staging: with-runtime / after-runtime（`ui` 为 replace / needs-major 时必填）
-- default_path_deviation:（单仓原地升且 runtime_axis=direct-vue3 时必填：默认 compat 本可吸收什么、为何不需要、改由什么验证承接）
+- topology_axis: single-cutover / host-port
+- ui_cutover_staging: with-runtime（`ui` 为 replace / needs-major 时必填；UI 库与 Vue 3 同一次切换）
 - 理由：
-- 备选路径：
+- 切换窗口：（从换成 Vue 3 到最后一个路径必需配方落地之间应用不可运行；在分支上完成，回滚=上一版本）
 - Composition API 全仓重写：另立项，本次不评估工作量
-- 命名配方（Name, never run）：…（本技能不执行；host-port 禁止 vue-compat 作主路径）
+- 命名配方（Name, never run）：…（本技能不执行）
 
 ## 4. 子系统影响清单
 
 | 子系统 | scope_status | 风险 | 就绪度 | required_for_path | 命名配方 | 说明 |
 |---|---|---|---|---|---|---|
 
-已答内部分叉时在说明写 marker / 逐包 token，并把同一精确 `confirm:` token 写入对应
-Decision Record 的 `分叉人工答复`；`proceed:subsystem:<id>` 只写入 `人工答复`。
+是否纳入、取什么值写在 §7，这里只写证据。
 
 ## 5. 分层影响分析
 
@@ -123,11 +121,29 @@ Decision Record 的 `分叉人工答复`；`proceed:subsystem:<id>` 只写入 `�
 | 项 | 分级 | 说明 | 上游链接 |
 |---|---|---|---|
 
-## 7. 确认队列
+## 7. 决策清单
 
-| 单元 | 类型 | 状态 | 问题 | 选项 |
-|---|---|---|---|---|
-| `path:compat-big-bang` 或 `path:host-port-direct` | path | ready | … | in-place：`proceed:path:compat-big-bang` / `direct-vue3`；host-port：`proceed:path:host-port-direct` / `microfrontend-coexist`；共用 `defer` / `other` |
+状态：decided / needs_user / blocked / deferred。来源：默认采用 / 用户决定 / —。
+`用户决定` 的依据必须用「…」引用用户原话。用不到的行删掉，规则见 `report-contract.md`。
+
+| 决策项 | 类型 | 状态 | 来源 | 决定 | 依据 |
+|---|---|---|---|---|---|
+| `path:direct-vue3` | path | decided | 默认采用 | 原地直接升到 Vue 3 | … |
+| `setting:project` | setting | decided | 默认采用 | … | … |
+| `setting:output-dir` | setting | decided | 默认采用 | … | … |
+| `setting:package-manager` | setting | decided | 默认采用 | … | … |
+| `setting:browsers` | setting | decided | 默认采用 | … | … |
+| `setting:node` | setting | decided | 默认采用 | … | … |
+| `setting:target-versions` | setting | decided | 默认采用 | … | … |
+| `subsystem:core-vue` | subsystem | decided | 默认采用 | 纳入 | … |
+| `subsystem:router` | subsystem | decided | 默认采用 | 纳入；`router_major: 4` | … |
+| `subsystem:build` | subsystem | decided | 默认采用 | 纳入；… | … |
+| `subsystem:store` | subsystem | decided | 默认采用 | 纳入；`store_target: vuex4` | … |
+| `subsystem:ui` | subsystem | decided | 默认采用 | 纳入；… | … |
+| `subsystem:test` | subsystem | decided | 默认采用 | 纳入；`test_runner: keep` | … |
+| `subsystem:i18n-plugins` | subsystem | decided | 默认采用 | 纳入；`i18n_mode: legacy` | … |
+| `package:<包名>` | package | needs_user | — | 建议 replace：… | … |
+| `behavior:<slug>` | behavior | needs_user | — | 建议 accept：… | … |
 
 ## 8. 验证矩阵
 

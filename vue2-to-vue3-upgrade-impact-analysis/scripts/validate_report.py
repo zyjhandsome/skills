@@ -29,10 +29,11 @@ def _load_summary_validator():
         raise RuntimeError(f"cannot load summary validator: {module_path}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.validate
+    return module
 
 
-validate_summary = _load_summary_validator()
+_SUMMARY_CONTRACT = _load_summary_validator()
+validate_summary = _SUMMARY_CONTRACT.validate
 
 REPORT_NAME = "vue2-to-vue3-upgrade-report.md"
 BATCH_INDEX_NAME = "BATCH-INDEX.md"
@@ -71,14 +72,13 @@ SUBSYSTEM_HEADERS = (
     "命名配方",
     "说明",
 )
-QUEUE_HEADERS = ("单元", "类型", "状态", "问题", "选项")
+DECISION_HEADERS = ("决策项", "类型", "状态", "来源", "决定", "依据")
 VALIDATION_HEADERS = ("命名配方", "实施期命令", "失败证明什么", "证据状态")
 RECORD_HEADERS = ("字段", "内容")
 YES_NO = {"yes", "no"}
-AXIS_MARKERS = (
-    ("runtime_axis:", {"compat", "direct-vue3"}),
-    ("build_axis:", {"vite", "cli5-webpack5", "existing-vite"}),
-    ("topology_axis:", {"single-cutover", "coexist", "host-port"}),
+AXIS_MARKERS = tuple(
+    (f"{axis}_axis:", allowed)
+    for axis, allowed in _SUMMARY_CONTRACT.AXIS_VALUES.items()
 )
 LOCKFILE_STATUSES = {"present", "absent", "unparsed"}
 NODE_COMPATIBILITY_STATUSES = {
@@ -109,31 +109,13 @@ BASELINE_ANCHOR_FIELDS = (
     "repo_revision",
     "browser_support_floor",
 )
-PATH_IDS = {
-    "compat-big-bang",
-    "direct-vue3",
-    "host-port-direct",
-    "microfrontend-coexist",
-    "deferred-inventory-only",
-    "residual-audit",
-}
-# Preset constraints from migration-path-ladder.md (build_axis may vary).
+PATH_IDS = _SUMMARY_CONTRACT.PATH_IDS
+RETIRED_RECIPE_IDS = _SUMMARY_CONTRACT.RETIRED_RECIPE_IDS
+# The runtime axis has a single value; topology is what separates the two paths
+# (build_axis may vary).
 PATH_AXIS_CONSTRAINTS: dict[str, dict[str, str]] = {
-    "compat-big-bang": {
-        "runtime_axis": "compat",
-        "topology_axis": "single-cutover",
-    },
-    "direct-vue3": {
-        "runtime_axis": "direct-vue3",
-        "topology_axis": "single-cutover",
-    },
-    "host-port-direct": {
-        "runtime_axis": "direct-vue3",
-        "topology_axis": "host-port",
-    },
-    "microfrontend-coexist": {
-        "topology_axis": "coexist",
-    },
+    "direct-vue3": {"topology_axis": "single-cutover"},
+    "host-port-direct": {"topology_axis": "host-port"},
 }
 HOST_PORT_REQUIRED_MARKERS = (
     "source_root:",
@@ -177,7 +159,7 @@ REQUIRED_SECTIONS = (
     "子系统影响清单",
     "分层影响分析",
     "风险分级",
-    "确认队列",
+    "决策清单",
     "验证矩阵",
     "回滚与责任人",
     "未决问题与证据缺口",
@@ -192,18 +174,37 @@ REQUIRED_RECORD_FIELDS = (
     "已命名验证项",
     "回滚触发条件 + 恢复目标",
     "责任人",
-    "推荐确认选项",
-    "确认队列状态",
-    "人工答复",
-    "分叉人工答复",
+    "决策状态",
+    "决策来源",
+    "用户原话",
 )
 
 SCOPE_STATUSES = {"in_scope", "not_applicable"}
 RISKS = {"blocker", "high", "medium", "low", "n/a"}
 READINESS = {"ready", "needs-major", "replace", "unknown", "unused"}
-QUEUE_STATUSES = {"ready", "pending", "blocked", "decided", "deferred"}
-UNIT_TYPES = {"path", "subsystem"}
 HIGH_BLOCKER_RISKS = {"high", "blocker"}
+
+# §7 lists every decision in the packet and who made it. Most rows are defaults
+# the user never had to confirm; the source column is what keeps a default from
+# being reported later as something the user agreed to.
+DECISION_STATUSES = {"decided", "needs_user", "blocked", "deferred"}
+SETTLED_STATUSES = {"decided", "deferred"}
+SOURCE_DEFAULT = "默认采用"
+SOURCE_USER = "用户决定"
+DECISION_SOURCES = {SOURCE_DEFAULT, SOURCE_USER}
+NO_VALUE_CELLS = {"—", "-", "–"}
+UNIT_TYPES = {"path", "setting", "subsystem", "package", "behavior"}
+# No evidence can settle these two for the user: a used package without a
+# reliable Vue 3 replacement, and a behavior the upgrade cannot preserve.
+USER_ONLY_TYPES = {"package", "behavior"}
+COMMON_SETTINGS = ("project", "output-dir")
+UPGRADE_SETTINGS = ("package-manager", "browsers", "node", "target-versions")
+SETTING_IDS = set(COMMON_SETTINGS) | set(UPGRADE_SETTINGS)
+USER_QUOTE_RE = re.compile(r"「([^」]*)」")
+PACKAGE_ACTIONS = {"replace", "fork", "remove"}
+BEHAVIOR_ACTIONS = {"accept", "keep"}
+LEADING_WORD_RE = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
+PACKAGE_NAME = re.compile(r"^(?:@[A-Za-z0-9._~-]+/)?[A-Za-z0-9._~-]+$")
 COMPOSITION_MARKER = "Composition API 全仓重写：另立项，本次不评估工作量"
 MANUAL_GAP_CHECKLIST_MARKER = "人工补搜检查"
 MANUAL_GAP_ITEMS = (
@@ -319,28 +320,20 @@ UI_BEHAVIOR_MARKERS = (
     "slot_content_shape:",
     "required_behavior_assertions:",
 )
-UI_STAGING_VALUES = {"with-runtime", "after-runtime"}
-# `proceed:subsystem:<id>` answers "does it come along", never the fork inside.
-# Each of these picks a different package to install, and each has a wrong
-# default nobody chose — a bare `npm i vue-router` resolves to v5 while a Vue2
-# repo's migration guide is v3->v4. `ui` is absent on purpose: its fork is
-# `ui_cutover_staging`, gated in §3.
+# A Vue2-only kit cannot run on the Vue 3 runtime, so the kit always moves with it.
+UI_STAGING_VALUES = {"with-runtime"}
+# Each of these picks a different package to install, and leaving it unstated
+# lets the install decide — a bare `npm i vue-router` resolves to v5 while a Vue2
+# repo's migration guide is v3->v4. The value is a default the user may override,
+# so it is stated in the §7 decision cell where the user will read it.
 SUBSYSTEM_FORK_MARKERS = {
-    "router": ("router_major:", {"4", "5"}, "confirm:router-major"),
-    "store": ("store_target:", {"vuex4", "pinia"}, "confirm:store-target"),
-    "i18n-plugins": (
-        "i18n_mode:",
-        {"legacy", "composition"},
-        "confirm:i18n-mode",
-    ),
-    "test": ("test_runner:", {"keep", "vitest"}, "confirm:test-runner"),
+    "router": ("router_major:", {"4", "5"}),
+    "store": ("store_target:", {"vuex4", "pinia"}),
+    # `none`: other Vue plugins are in scope but vue-i18n itself is not used.
+    "i18n-plugins": ("i18n_mode:", {"legacy", "composition", "none"}),
+    "test": ("test_runner:", {"keep", "vitest"}),
 }
-CONFIRM_TOKEN_RE = re.compile(
-    r"confirm:[A-Za-z0-9@._/-]+(?::[A-Za-z0-9@._/-]+)*"
-)
-BLOCKER_ACTIONS = {"replace", "fork", "remove", "defer"}
-NO_FORK_ANSWER_VALUES = {"—", "-", "n/a", "not_applicable"}
-RESIDUAL_AUDIT_PATH_ID = "residual-audit"
+RESIDUAL_AUDIT_PATH_ID = _SUMMARY_CONTRACT.RESIDUAL_AUDIT_PATH_ID
 # A residual audit inspects an already-Vue3 workspace; it proposes no cutover,
 # so it is exempt from the upgrade-path machinery and carries these instead.
 RESIDUAL_FINDING_MARKERS = (
@@ -352,7 +345,7 @@ RESIDUAL_FINDING_MARKERS = (
 )
 # Paths that plan no cutover: no axis preset, no target-node resolution, no
 # recipe/lane/console-baseline apparatus.
-NON_CUTOVER_PATH_IDS = {"deferred-inventory-only", RESIDUAL_AUDIT_PATH_ID}
+NON_CUTOVER_PATH_IDS = _SUMMARY_CONTRACT.NON_CUTOVER_PATH_IDS
 CHECKLIST_PLACEHOLDERS = {"", "-", "—", "todo", "待填", "待填写"}
 VALIDATION_PLACEHOLDERS = CHECKLIST_PLACEHOLDERS | {"tbd", "待补", "n/a", "na"}
 RECIPE_SKIP = {
@@ -672,7 +665,11 @@ def validate_ui_behavior_contract(
 def validate_ui_cutover_staging(
     subsystems: list[dict[str, str]], path_block: str, result: "ReportResult"
 ) -> None:
-    """Whether the kit moves with the runtime or after it is the blast-radius lever."""
+    """State that the kit moves with the runtime, so nobody plans a later step.
+
+    Without a migration build the old kit stops working the moment the runtime
+    moves; a packet that defers the kit describes a state the app cannot run in.
+    """
     if not ui_kit_changes(subsystems):
         return
     value = _marker_value(path_block, "ui_cutover_staging:")
@@ -701,112 +698,114 @@ def _inline_marker_value(text: str, marker: str) -> str | None:
     return None if value.lower() in MARKER_PLACEHOLDERS else value
 
 
+def _user_quote(basis: str) -> str | None:
+    """The user's own words inside 「」, or None when the cell carries none."""
+    for quoted in USER_QUOTE_RE.findall(basis):
+        if quoted.strip():
+            return quoted.strip()
+    return None
+
+
+def _leading_word(value: str) -> str:
+    match = LEADING_WORD_RE.match(value.strip().lstrip("`"))
+    return match.group(0) if match else ""
+
+
 def validate_subsystem_forks(
     subsystems: list[dict[str, str]],
-    queue: list[dict[str, str]],
-    entry_mode: str,
-    path_block: str,
-    inventory_rows: list[list[str]],
-    analysis_status: str,
-    implementation_gate: str,
+    decisions_by_unit: dict[str, dict[str, str]],
     result: "ReportResult",
-) -> dict[str, set[str]]:
-    """A scope answer must not be mistaken for an answer to the fork inside it.
+) -> None:
+    """Every in-scope fork is listed with its value, whoever chose it.
 
-    Router v4-vs-v5, Vuex-vs-Pinia, i18n legacy-vs-composition and the test
-    runner each decide what actually gets installed. Left unanswered they are
-    settled later by whoever runs the install, which is how a human who approved
-    a scope finds the state library swapped at implementation time. A `decided`
-    queue row whose §4 note carries no fork marker is indistinguishable from one
-    the analyzer answered on the human's behalf. Return the exact confirm tokens
-    implied by those markers so Decision Records can prove the user supplied
-    them rather than merely repeating the analyzer's recommendation.
+    Router v4-vs-v5, Vuex-vs-Pinia, the i18n mode and the test runner each decide
+    what actually gets installed. They have a safe default, so nobody is asked —
+    which is exactly why the default has to be visible in §7: a user who never
+    saw it would otherwise find the library swapped at implementation time.
     """
-    expected_tokens: dict[str, set[str]] = {}
-    if entry_mode == "residual-audit":
-        return expected_tokens
-    notes = {row.get("id"): row.get("note", "") for row in subsystems}
-    queue_by_unit = {row.get("unit"): row for row in queue}
-    for row in queue:
-        if row.get("type") != "subsystem" or row.get("status") != "decided":
+    scopes = {row.get("id"): row.get("scope_status") for row in subsystems}
+    for subsystem_id, (marker, allowed) in SUBSYSTEM_FORK_MARKERS.items():
+        if scopes.get(subsystem_id) != "in_scope":
             continue
-        subsystem_id = row.get("id", "")
-        spec = SUBSYSTEM_FORK_MARKERS.get(subsystem_id)
-        if spec is None:
+        row = decisions_by_unit.get(f"subsystem:{subsystem_id}")
+        if row is None:
+            result.error(
+                f"§7 must list subsystem:{subsystem_id}: it is in_scope and its "
+                f"{marker} choice decides what gets installed"
+            )
             continue
-        marker, allowed, token_prefix = spec
-        value = _inline_marker_value(notes.get(subsystem_id, ""), marker)
+        if row["status"] != "decided":
+            continue
+        value = _inline_marker_value(row["decision"], marker)
         if value is None:
             result.error(
-                f"§4 {subsystem_id} is decided in §7 but its note records no "
-                f"{marker} — proceed:subsystem only answers scope; "
-                f"allowed={sorted(allowed)}"
+                f"§7 subsystem:{subsystem_id} is decided but its 决定 cell states no "
+                f"{marker}; allowed={sorted(allowed)}"
             )
-            continue
-        if value not in allowed:
+        elif value not in allowed:
             result.error(
-                f"§4 invalid {marker} {value!r} for {subsystem_id}; "
+                f"§7 invalid {marker} {value!r} for {subsystem_id}; "
                 f"allowed={sorted(allowed)}"
             )
-            continue
-        expected_tokens.setdefault(subsystem_id, set()).add(
-            f"{token_prefix}:{value}"
-        )
 
-    ui_row = queue_by_unit.get("subsystem:ui")
-    if ui_row and ui_row.get("status") == "decided":
-        ui_staging = _inline_marker_value(path_block, "ui_cutover_staging:")
-        if ui_staging in UI_STAGING_VALUES:
-            expected_tokens.setdefault("ui", set()).add(
-                f"confirm:ui-staging:{ui_staging}"
-            )
 
-    # An `unknown` package is not resolved by deciding the containing subsystem.
-    # A complete packet must carry one explicit per-package action token, owned
-    # by one decided subsystem. This prevents an i18n mode or generic proceed
-    # answer from silently deciding replace/remove for an unrelated plugin.
-    if analysis_status == "complete":
+def validate_user_owned_decisions(
+    decisions: list[dict[str, str]],
+    inventory_rows: list[list[str]],
+    entry_mode: str,
+    status: dict[str, str],
+    result: "ReportResult",
+) -> None:
+    """The few decisions evidence cannot settle must not be closed by a default."""
+    by_unit = {row["unit"]: row for row in decisions}
+    if status.get("analysis_status") == "complete":
         for package, _version, readiness, _suggestion, _evidence in inventory_rows:
-            if readiness != "unknown":
-                continue
-            token_re = re.compile(
-                rf"confirm:blocker:{re.escape(package)}:"
-                rf"({'|'.join(sorted(BLOCKER_ACTIONS))})(?![A-Za-z0-9@._/-])"
+            if readiness == "unknown" and f"package:{package}" not in by_unit:
+                result.error(
+                    f"§2 unknown package {package!r} is used and has no reliable Vue 3 "
+                    f"replacement; §7 needs a package:{package} row with the user's choice"
+                )
+    for row in decisions:
+        if row["status"] != "decided":
+            continue
+        word = _leading_word(row["decision"])
+        if row["type"] == "package" and word not in PACKAGE_ACTIONS:
+            result.error(
+                f"§7 {row['unit']} 决定 must start with one of {sorted(PACKAGE_ACTIONS)}"
             )
-            owners: list[tuple[str, str]] = []
-            for subsystem_id, note in notes.items():
-                for match in token_re.finditer(note):
-                    owners.append((subsystem_id or "", match.group(0)))
-            unique = set(owners)
-            if not unique:
-                result.error(
-                    f"§2 unknown package {package!r} requires exactly one explicit "
-                    f"confirm:blocker:{package}:<replace|fork|remove|defer> token "
-                    "in its §4 owner note"
-                )
-                continue
-            if len(unique) != 1:
-                result.error(
-                    f"§2 unknown package {package!r} has ambiguous package actions: "
-                    f"{sorted(unique)!r}"
-                )
-                continue
-            owner, token = next(iter(unique))
-            owner_row = queue_by_unit.get(f"subsystem:{owner}")
-            if not owner_row or owner_row.get("status") != "decided":
-                result.error(
-                    f"§2 unknown package {package!r} action is owned by {owner!r}, "
-                    "but that subsystem is not decided in §7"
-                )
-                continue
-            if token.endswith(":defer") and implementation_gate == "ready":
-                result.error(
-                    f"§2 unknown package {package!r} was explicitly deferred; "
-                    "batch_implementation_gate must stay frozen"
-                )
-            expected_tokens.setdefault(owner, set()).add(token)
-
-    return expected_tokens
+        if row["type"] == "behavior" and word not in BEHAVIOR_ACTIONS:
+            result.error(
+                f"§7 {row['unit']} 决定 must start with one of {sorted(BEHAVIOR_ACTIONS)}"
+            )
+    accepted = [
+        row["unit"]
+        for row in decisions
+        if row["type"] == "behavior"
+        and row["status"] == "decided"
+        and _leading_word(row["decision"]) == "accept"
+    ]
+    parity = status.get("behavior_parity_required")
+    if parity == "no" and not accepted:
+        result.error(
+            "behavior_parity_required=no requires a §7 behavior row naming the exact "
+            "change the user accepted"
+        )
+    if parity == "yes" and accepted:
+        result.error(
+            f"§7 accepts a behavior change ({', '.join(accepted)}); "
+            "behavior_parity_required must be no"
+        )
+    path_row = next((row for row in decisions if row["type"] == "path"), None)
+    if (
+        entry_mode == "residual-audit"
+        and path_row
+        and path_row["status"] == "decided"
+        and path_row["source"] != SOURCE_USER
+    ):
+        result.error(
+            "§7 a residual audit runs only when the user asks for it; its path row "
+            f"must be {SOURCE_USER}"
+        )
 
 
 def validate_residual_audit(
@@ -854,24 +853,35 @@ def validate_residual_audit(
                 )
 
 
-def validate_default_path_deviation(
-    axes: dict[str, str], path_block: str, result: "ReportResult"
+def validate_direct_runtime_only(
+    entry_mode: str,
+    subsystems: list[dict[str, str]],
+    path_block: str,
+    result: "ReportResult",
 ) -> None:
-    """Single-repo in-place defaults to compat; overriding it must be argued.
+    """An upgrade packet plans no migration-build step.
 
-    `direct-vue3` in place removes the compat layer that would otherwise absorb
-    the silent-failure family, so the packet has to say what it is giving up.
+    Saying that compat is not used is fine; planning it is not. A residual audit
+    is exempt because compat leftovers are part of what it inventories.
     """
-    if axes.get("topology_axis") != "single-cutover":
+    if entry_mode == "residual-audit":
         return
-    if axes.get("runtime_axis") != "direct-vue3":
-        return
-    if _marker_value(path_block, "default_path_deviation:") is None:
+    planned = set().union(
+        *(extract_recipe_ids(row.get("recipe", "")) for row in subsystems), set()
+    )
+    for recipe in sorted(planned & RETIRED_RECIPE_IDS):
         result.error(
-            "§3 in-place runtime_axis=direct-vue3 deviates from the compat-big-bang "
-            "default and requires a substantive default_path_deviation line "
-            "(what the default would have absorbed, and why it is not needed here)"
+            f"§4 names {recipe!r}, but the runtime moves directly to Vue 3; "
+            "name manual-vue3-runtime instead"
         )
+    for line in path_block.splitlines():
+        if re.search(r"(?i)@vue/compat|vue-compat", line) and not re.search(
+            r"(?i)不使用|不安装|不引入|不给|不作为|禁止|forbid|\bnot\b|\bno\b", line
+        ):
+            result.error(
+                "§3 plans @vue/compat, but the runtime moves directly to Vue 3: "
+                + line.strip()
+            )
 
 
 def path_matches_report(value: str, report: Path) -> bool:
@@ -1112,7 +1122,7 @@ def parse_axes(path_block: str, result: ReportResult) -> dict[str, str]:
             path_block,
         )
         if not match:
-            # also allow inline "runtime_axis: compat"
+            # also allow the marker inline, inside a sentence or list
             match = re.search(
                 rf"(?i){re.escape(marker)}\s*`?([A-Za-z0-9_-]+)`?",
                 path_block,
@@ -1133,29 +1143,13 @@ def parse_axes(path_block: str, result: ReportResult) -> dict[str, str]:
 def validate_path_axis_consistency(
     path_id: str, axes: dict[str, str], result: ReportResult
 ) -> None:
-    if path_id in NON_CUTOVER_PATH_IDS:
-        return
-    constraints = PATH_AXIS_CONSTRAINTS.get(path_id)
-    if not constraints:
-        return
-    for axis_key, expected in constraints.items():
+    for axis_key, expected in PATH_AXIS_CONSTRAINTS.get(path_id, {}).items():
         actual = axes.get(axis_key)
         if actual and actual != expected:
             result.error(
                 f"path id {path_id!r} conflicts with {axis_key}={actual!r}; "
-                f"preset requires {expected!r} "
-                f"(Wave 1 `other` + matching path id, or change axes)"
+                f"it requires {expected!r}"
             )
-    if axes.get("topology_axis") == "host-port" and axes.get("runtime_axis") == "compat":
-        result.error(
-            "topology_axis=host-port forbids runtime_axis=compat "
-            "(compat is not a primary host-port path)"
-        )
-    if path_id == "compat-big-bang" and axes.get("topology_axis") == "host-port":
-        result.error(
-            "compat-big-bang cannot pair with topology_axis=host-port; "
-            "use host-port-direct"
-        )
 
 
 def validate_host_port_baseline(
@@ -1178,10 +1172,6 @@ def validate_host_port_baseline(
             continue
         if marker == "forbid_source_mutation:" and value.lower() not in {"yes", "true"}:
             result.error("§1 forbid_source_mutation must be yes for host-port")
-    if re.search(r"(?i)\bvue-compat\b", baseline) and re.search(
-        r"(?i)primary\s+recipe|主路径|主配方", baseline
-    ):
-        result.error("§1 must not name vue-compat as primary recipe for host-port")
 
 
 def extract_recipe_ids(text: str) -> set[str]:
@@ -1261,43 +1251,88 @@ def parse_subsystems(block: str, result: ReportResult) -> list[dict[str, str]]:
     return parsed
 
 
-def parse_queue(block: str, result: ReportResult) -> list[dict[str, str]]:
-    rows, errors = parse_table(block, QUEUE_HEADERS)
+def _valid_unit_id(unit_type: str, unit_id: str) -> bool:
+    pattern = PACKAGE_NAME if unit_type == "package" else UNIT_ID
+    return bool(pattern.fullmatch(unit_id))
+
+
+def parse_decisions(block: str, result: ReportResult) -> list[dict[str, str]]:
+    """Read §7. Each settled row says who settled it; a user row quotes the user."""
+    rows, errors = parse_table(block, DECISION_HEADERS)
     for error in errors:
         result.error(f"§7 {error}")
     if not rows:
-        result.error("§7 confirmation queue must contain at least one data row")
+        result.error("§7 decision list must contain at least one data row")
     parsed: list[dict[str, str]] = []
     seen: set[str] = set()
-    for unit, unit_type, status, question, options in rows:
+    for unit, unit_type, status, source, decision, basis in rows:
         if unit in seen:
-            result.error(f"duplicate queue unit: {unit}")
+            result.error(f"duplicate decision unit: {unit}")
         seen.add(unit)
         if unit_type not in UNIT_TYPES:
-            result.error(f"invalid queue type for {unit}: {unit_type!r}")
+            result.error(
+                f"invalid decision type for {unit}: {unit_type!r}; "
+                f"allowed={sorted(UNIT_TYPES)}"
+            )
         prefix = f"{unit_type}:" if unit_type in UNIT_TYPES else ""
         unit_id = unit[len(prefix) :] if prefix and unit.startswith(prefix) else ""
-        if not unit_id or not UNIT_ID.fullmatch(unit_id):
-            result.error(f"queue unit/type mismatch or invalid id: {unit!r} / {unit_type!r}")
-        if unit_type == "path" and unit_id and unit_id not in PATH_IDS:
+        if not unit_id or not _valid_unit_id(unit_type, unit_id):
+            result.error(f"decision unit/type mismatch or invalid id: {unit!r} / {unit_type!r}")
+        elif unit_type == "path" and unit_id not in PATH_IDS:
+            result.error(f"unknown path id {unit_id!r}; allowed={sorted(PATH_IDS)}")
+        elif unit_type == "setting" and unit_id not in SETTING_IDS:
+            result.error(f"unknown setting id {unit_id!r}; allowed={sorted(SETTING_IDS)}")
+        if status not in DECISION_STATUSES:
             result.error(
-                f"unknown path id {unit_id!r}; allowed={sorted(PATH_IDS)}"
+                f"invalid decision status for {unit}: {status!r}; "
+                f"allowed={sorted(DECISION_STATUSES)}"
             )
-        if status not in QUEUE_STATUSES:
-            result.error(f"invalid queue status for {unit}: {status!r}")
-        if not question or not options:
-            result.error(f"queue row has blank question/options: {unit}")
-        proceed = f"proceed:{unit_type}:{unit_id}" if unit_id else ""
-        if status in {"ready", "decided"} and proceed not in options:
-            result.error(f"{status} queue row missing matching token {proceed!r}: {unit}")
+        for label, cell in (("决定", decision), ("依据", basis)):
+            if not cell or cell.strip().lower() in VALIDATION_PLACEHOLDERS:
+                result.error(f"§7 {unit} has a blank or placeholder {label} cell")
+        if status in SETTLED_STATUSES:
+            if source not in DECISION_SOURCES:
+                result.error(
+                    f"§7 {unit} is {status} but 来源 is {source!r}; a settled row must "
+                    f"say {SOURCE_DEFAULT} or {SOURCE_USER}"
+                )
+            if source == SOURCE_USER and _user_quote(basis) is None:
+                result.error(
+                    f"§7 {unit} is {SOURCE_USER} but 依据 quotes nothing; put the user's "
+                    "own words in 「」"
+                )
+            if source == SOURCE_DEFAULT and unit_type in USER_ONLY_TYPES:
+                result.error(
+                    f"§7 {unit} cannot be {SOURCE_DEFAULT}: only the user can settle a "
+                    f"{unit_type} row"
+                )
+            if source == SOURCE_DEFAULT and status == "deferred":
+                result.error(f"§7 {unit} is deferred by default; only the user may defer")
+        elif source not in NO_VALUE_CELLS and status in DECISION_STATUSES:
+            result.error(f"§7 {unit} is {status}, so 来源 must be '—', not {source!r}")
         parsed.append(
             {"unit": unit, "type": unit_type, "id": unit_id, "status": status,
-             "question": question, "options": options, "proceed": proceed}
+             "source": source, "decision": decision, "basis": basis}
         )
     path_rows = [row for row in parsed if row["type"] == "path"]
     if len(path_rows) != 1:
-        result.error(f"confirmation queue requires exactly one path row; found {len(path_rows)}")
+        result.error(f"decision list requires exactly one path row; found {len(path_rows)}")
     return parsed
+
+
+def validate_listed_settings(
+    decisions_by_unit: dict[str, dict[str, str]], entry_mode: str, result: ReportResult
+) -> None:
+    """Defaults are only overridable if the user can see them."""
+    required = COMMON_SETTINGS
+    if entry_mode != "residual-audit":
+        required = required + UPGRADE_SETTINGS
+    missing = [sid for sid in required if f"setting:{sid}" not in decisions_by_unit]
+    if missing:
+        result.error(
+            "§7 must list these settings with the value in use: "
+            + ", ".join(f"setting:{sid}" for sid in missing)
+        )
 
 
 def validate_validation_matrix(
@@ -1334,13 +1369,8 @@ def validate_validation_matrix(
         )
 
 
-def parse_record(
-    path: Path,
-    expected_unit: str,
-    expected_status: str,
-    expected_fork_tokens: set[str],
-    result: ReportResult,
-) -> None:
+def parse_record(path: Path, row: dict[str, str], result: ReportResult) -> None:
+    """A Decision Record must agree with its §7 row on state, source and wording."""
     if not path.is_file():
         result.error(f"missing decision record: {path.name}")
         return
@@ -1358,51 +1388,42 @@ def parse_record(
             result.error(f"{path.name}: missing field {field_name}")
         elif not values[field_name].strip():
             result.error(f"{path.name}: blank field {field_name}")
-    if values.get("单元键") != expected_unit:
-        result.error(f"{path.name}: 单元键 must be {expected_unit!r}")
-    unit_type, unit_id = expected_unit.split(":", 1)
-    if values.get("类型") != unit_type:
-        result.error(f"{path.name}: 类型 must be {unit_type!r}")
+    if values.get("单元键") != row["unit"]:
+        result.error(f"{path.name}: 单元键 must be {row['unit']!r}")
+    if values.get("类型") != row["type"]:
+        result.error(f"{path.name}: 类型 must be {row['type']!r}")
     if values.get("风险") not in RISKS:
         result.error(f"{path.name}: invalid 风险 {values.get('风险')!r}")
-    record_status = values.get("确认队列状态")
-    if record_status not in QUEUE_STATUSES:
-        result.error(f"{path.name}: invalid 确认队列状态 {record_status!r}")
-    elif record_status != expected_status:
-        result.error(
-            f"{path.name}: record status {record_status!r} != queue status {expected_status!r}"
-        )
-    expected_token = f"proceed:{unit_type}:{unit_id}"
-    options = values.get("推荐确认选项", "")
-    answer = values.get("人工答复", "")
-    if expected_status == "decided":
-        if expected_token not in options:
-            result.error(f"{path.name}: 推荐确认选项 missing {expected_token!r}")
-        if answer != expected_token:
-            result.error(f"{path.name}: decided 人工答复 must equal {expected_token!r}")
-    elif expected_status == "deferred" and answer != "defer":
-        result.error(f"{path.name}: deferred 人工答复 must equal 'defer'")
+    for field_name, column in (("决策状态", "status"), ("决策来源", "source")):
+        if field_name in values and values[field_name] != row[column]:
+            result.error(
+                f"{path.name}: {field_name} {values[field_name]!r} != §7 {row[column]!r}"
+            )
     evidence_url = values.get("兼容性证据（URL）", "")
     if evidence_url and not HTTP_URL_RE.search(evidence_url):
         result.error(
             f"{path.name}: 兼容性证据（URL） must contain an http(s) URL"
         )
-    fork_answer = values.get("分叉人工答复", "")
-    observed_fork_tokens = set(CONFIRM_TOKEN_RE.findall(fork_answer))
-    if expected_status == "decided" and expected_fork_tokens:
-        if observed_fork_tokens != expected_fork_tokens:
+    words = values.get("用户原话", "").strip()
+    if row["source"] == SOURCE_USER:
+        quoted = _user_quote(words) or words
+        if words in NO_VALUE_CELLS or quoted not in row["basis"]:
             result.error(
-                f"{path.name}: 分叉人工答复 tokens {sorted(observed_fork_tokens)!r} "
-                f"must equal report-derived tokens {sorted(expected_fork_tokens)!r}"
+                f"{path.name}: 用户原话 must repeat the words quoted in §7 for {row['unit']}"
             )
-    elif observed_fork_tokens:
+    elif words and words not in NO_VALUE_CELLS:
         result.error(
-            f"{path.name}: 分叉人工答复 must be '—' when no decided fork is open"
+            f"{path.name}: 用户原话 must be '—' because §7 does not mark {row['unit']} "
+            f"as {SOURCE_USER}"
         )
-    elif fork_answer and fork_answer.strip().lower() not in NO_FORK_ANSWER_VALUES:
-        result.error(
-            f"{path.name}: 分叉人工答复 must contain exact confirm tokens or '—'"
-        )
+    fork = SUBSYSTEM_FORK_MARKERS.get(row["id"]) if row["type"] == "subsystem" else None
+    if fork:
+        stated = _inline_marker_value(values.get("当前结论", ""), fork[0])
+        listed = _inline_marker_value(row["decision"], fork[0])
+        if stated and listed and stated != listed:
+            result.error(
+                f"{path.name}: 当前结论 says {fork[0]} {stated!r} but §7 says {listed!r}"
+            )
 
 
 def validate_report(path: Path) -> ReportResult:
@@ -1471,13 +1492,6 @@ def validate_report(path: Path) -> ReportResult:
     else:
         validate_path_axis_consistency(recommended_path, axes, result)
     validate_host_port_baseline(baseline, recommended_path, axes, result)
-    if recommended_path == "host-port-direct" and re.search(
-        r"(?i)@vue/compat|vue-compat", path_block
-    ) and not re.search(r"(?i)(禁|forbid|非主|not\s+primary|不作为主)", path_block):
-        result.error(
-            "§3 host-port-direct must not promote @vue/compat / vue-compat "
-            "without an explicit non-primary ban"
-        )
 
     gap_block = sections.get("未决问题与证据缺口", "")
     validate_manual_gap_checklist(gap_block, result)
@@ -1490,34 +1504,20 @@ def validate_report(path: Path) -> ReportResult:
     subsystems = parse_subsystems(sections.get("子系统影响清单", ""), result)
     validate_ui_behavior_contract(subsystems, sections.get("分层影响分析", ""), result)
     validate_ui_cutover_staging(subsystems, path_block, result)
-    if entry_mode != "residual-audit":
-        validate_default_path_deviation(axes, path_block, result)
+    validate_direct_runtime_only(entry_mode, subsystems, path_block, result)
     validate_validation_matrix(sections.get("验证矩阵", ""), subsystems, result)
-    queue = parse_queue(sections.get("确认队列", ""), result)
-    subsystem_fork_tokens = validate_subsystem_forks(
-        subsystems,
-        queue,
-        entry_mode,
-        path_block,
-        inventory_rows,
-        status.get("analysis_status", ""),
-        status.get("batch_implementation_gate", ""),
-        result,
-    )
-    queue_by_unit = {row["unit"]: row for row in queue}
-    path_rows = [row for row in queue if row["type"] == "path"]
+    decisions = parse_decisions(sections.get("决策清单", ""), result)
+    decisions_by_unit = {row["unit"]: row for row in decisions}
+    validate_listed_settings(decisions_by_unit, entry_mode, result)
+    validate_subsystem_forks(subsystems, decisions_by_unit, result)
+    validate_user_owned_decisions(decisions, inventory_rows, entry_mode, status, result)
+    path_rows = [row for row in decisions if row["type"] == "path"]
     path_row = path_rows[0] if len(path_rows) == 1 else None
     if path_row and recommended_path and path_row["id"] != recommended_path:
         result.error(
             f"§7 path id {path_row['id']!r} does not match §3 推荐路径 id "
             f"{recommended_path!r}"
         )
-    elif (
-        path_row
-        and path_row["id"] in PATH_IDS
-        and path_row["id"] != recommended_path
-    ):
-        validate_path_axis_consistency(path_row["id"], axes, result)
 
     mandatory_ids = {
         row["id"]
@@ -1529,32 +1529,45 @@ def validate_report(path: Path) -> ReportResult:
         )
     }
     for sid in sorted(mandatory_ids):
-        if f"subsystem:{sid}" not in queue_by_unit:
+        if f"subsystem:{sid}" not in decisions_by_unit:
             result.error(
-                f"high/blocker or required_for_path subsystem {sid!r} missing from confirmation queue"
+                f"high/blocker or required_for_path subsystem {sid!r} missing from "
+                "the §7 decision list"
             )
 
     path_decided = bool(path_row and path_row["status"] == "decided")
-    for row in queue:
-        if row["type"] == "subsystem" and row["status"] == "ready" and not path_decided:
-            result.error(f"subsystem {row['unit']} is ready before path is decided")
-
     analysis = status.get("analysis_status")
     decision = status.get("decision_status")
     gate = status.get("batch_implementation_gate")
     impl_ready = status.get("implementation_readiness")
-    askable = [row for row in queue if row["status"] in {"ready", "pending"}]
-    blocked_or_deferred = [row for row in queue if row["status"] in {"blocked", "deferred"}]
+    askable = [row for row in decisions if row["status"] == "needs_user"]
+    blocked_or_deferred = [
+        row for row in decisions if row["status"] in {"blocked", "deferred"}
+    ]
     if impl_ready and impl_ready != "not_assessed":
         result.error("implementation_readiness must be not_assessed in this skill")
     if analysis == "complete" and askable:
-        result.error("analysis_status=complete while ready/pending queue rows remain")
+        result.error("analysis_status=complete while needs_user rows remain in §7")
     if analysis == "complete" and decision != "decided":
         result.error("analysis_status=complete requires decision_status=decided")
     if analysis == "blocked" and askable:
-        result.error("analysis_status=blocked while ready/pending queue rows remain")
+        result.error("analysis_status=blocked while needs_user rows remain in §7")
     if askable and decision != "needs_choice":
-        result.error("ready/pending queue rows require decision_status=needs_choice")
+        result.error("needs_user rows in §7 require decision_status=needs_choice")
+    if decision == "needs_choice" and not askable:
+        result.error(
+            "decision_status=needs_choice requires a needs_user row in §7; do not hold "
+            "a report open without naming the question"
+        )
+    if status.get("network_mode") == "offline":
+        # Compatibility evidence needs URLs, so an offline packet is a draft. It is
+        # still written, without asking the user whether to continue.
+        if analysis == "complete":
+            result.error("network_mode=offline forbids analysis_status=complete")
+        if gate == "ready":
+            result.error(
+                "network_mode=offline requires batch_implementation_gate=frozen"
+            )
     if gate == "ready" and (analysis != "complete" or decision != "decided"):
         result.error("batch_implementation_gate=ready requires complete/decided")
     if gate == "ready" and blocked_or_deferred:
@@ -1618,7 +1631,7 @@ def validate_report(path: Path) -> ReportResult:
             "batch_implementation_gate=ready requires lockfile_status=present"
         )
     if gate == "ready" and (not path_decided or any(
-        queue_by_unit.get(f"subsystem:{sid}", {}).get("status") != "decided"
+        decisions_by_unit.get(f"subsystem:{sid}", {}).get("status") != "decided"
         for sid in mandatory_ids
     )):
         result.error(
@@ -1631,22 +1644,17 @@ def validate_report(path: Path) -> ReportResult:
         if not records_dir.is_dir():
             result.error("complete report requires decision-records/ directory")
         else:
-            # Every unit that entered §7 needs a record. Optional medium rows are
-            # not forced into the queue, but once queued their decision evidence
-            # must not disappear merely because their risk is below High.
-            required_units = list(queue)
-            for row in required_units:
+            # Records carry evidence and rollback for the decisions that can break
+            # the cutover. Settings and optional rows live in §7 only.
+            units = [f"subsystem:{sid}" for sid in sorted(mandatory_ids)]
+            if path_row:
+                units.insert(0, path_row["unit"])
+            for unit in units:
+                row = decisions_by_unit.get(unit)
+                if row is None:
+                    continue
                 prefix = "migration-path" if row["type"] == "path" else "subsystem"
-                record_path = records_dir / f"{prefix}__{row['id']}.md"
-                parse_record(
-                    record_path,
-                    row["unit"],
-                    row["status"],
-                    subsystem_fork_tokens.get(row["id"], set())
-                    if row["type"] == "subsystem"
-                    else set(),
-                    result,
-                )
+                parse_record(records_dir / f"{prefix}__{row['id']}.md", row, result)
     elif analysis == "partial" and not records_dir.is_dir():
         result.warn("partial report missing decision-records/ (recommended)")
 
@@ -1672,7 +1680,7 @@ def validate_batch_index(evidence_dir: Path, reports: list[Path], result: Report
     for report in reports:
         relative = report.relative_to(evidence_dir).as_posix()
         parts = report.relative_to(evidence_dir).parts
-        if len(parts) != 3 or parts[0] not in {"workspace", "inventory", "host-port"} or not re.fullmatch(
+        if len(parts) != 3 or parts[0] not in {"workspace", "host-port"} or not re.fullmatch(
             r"[A-Za-z0-9._-]+__variant-[A-Za-z0-9._-]+__scope-[A-Za-z0-9._-]+", parts[1]
         ):
             result.error(f"invalid multi-batch report layout: {relative}")

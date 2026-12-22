@@ -1,12 +1,12 @@
 ---
 name: vue2-to-vue3-upgrade-impact-analysis
 description: >-
-  Analyze, never implement, Vue 2.x to Vue 3.x framework upgrades for a single workspace, multi-repo inventory, or cross-repo A→B path decision.
-  Use when assessing Vue2→Vue3 impact, @vue/compat vs direct upgrade, Webpack→Vite, Router 4, Vuex→Pinia, Element UI→Plus, blocking plugins, or residual Vue2 debt.
+  Analyze, never implement, a direct Vue 2.x to Vue 3.x framework upgrade: one workspace upgraded in place, or a source A moved into an existing Vue 3 host B.
+  Use when assessing Vue2→Vue3 impact, Webpack→Vite, Router 4, Vuex 4 or Pinia, Element UI→Plus, blocking plugins, or residual Vue2 debt.
   Not for single-page native host porting with visual/rollback evidence (use vue2-pages-to-vue3-host-migration).
 metadata:
   author: zyjhandsome
-  version: "1.0.3"
+  version: "2.0.0"
   category: upgrade-analysis
 ---
 
@@ -16,12 +16,13 @@ Produce an evidence-backed decision packet — analysis only. Do not change
 manifests, run install/upgrade, apply migration codemods, or edit application
 code.
 
+There is one runtime mode: **straight to Vue 3**, with no `@vue/compat` step and
+no long-lived coexistence.
+
 ## Minimal caller input
 
-A **short prompt** is enough: invoke the skill, give the project root (or accept
-the stated cwd), and either analyze one frontend workspace, ask for「多仓巡检」,
-or name A→B (`source_root` + `implementation_target`). Resolve the report
-directory under Output unless overridden.
+A **short prompt** is enough: invoke the skill and give the project root (or
+accept the stated cwd), or name A→B (`source_root` + `implementation_target`).
 
 ## Environment preflight
 
@@ -32,9 +33,8 @@ Before analysis (including manifest-only reads), run
 project Node mismatch is recorded, not a hard block. Node is two-plane: the
 project's effective contract, separate from the selected target toolchain's
 `engines.node` intersection. Unknown target range or unresolved conflict keeps
-the handoff frozen; `upgrade-required` needs `confirm:node-strategy:…` and
-`confirm:node-target:<exact version recomputed at evidence_as_of>` in the menu (D10). Do not hardcode a version in this skill.
-Network probe same wave; dual registry+docs failure → offline confirm gate.
+the handoff frozen. Do not hardcode a version in this skill.
+Network down → still write the packet, as `partial` + `frozen`.
 
 ## Boundaries
 
@@ -43,93 +43,95 @@ Network probe same wave; dual registry+docs failure → offline confirm gate.
   docs; write reports under the resolved Output directory.
 - **Forbidden:** `npm/pnpm/yarn/bun install` or upgrade; edit source or config;
   run migration codemods; treat build/start success as release proof.
-- **Name, never run, migration recipes** for `@vue/compat`, gogocode,
-  `vue-upgrade-tool`, `webpack-to-vite`, etc. See
-  `references/named-migration-recipes.md`.
+- **Name, never run, migration recipes** for gogocode, `vue-upgrade-tool`,
+  `webpack-to-vite`, etc. See `references/named-migration-recipes.md`.
 - **Default posture:** preserve observable behavior unless the user explicitly
   allows behavior change.
 - **Composition API:** full Options→Composition rewrite is **out of scope**
   (mark「另立项」). Only assess **existing** `@vue/composition-api` / `setup`
   compatibility.
 - **Independence:** this skill does not import or require any other skill.
-- **Host-port:** never edit A; implement-on B only; see ladder host-port rules.
+- **Host-port:** never edit A; implement-on B only.
 
-## Dual entry (+ host-port)
+## Entry decides the path
 
-| Entry | Input | First action |
+| Entry | Input | Path (not a question) |
 |---|---|---|
-| Single workspace | project root | Preflight → profile → packet |
-| Multi-repo inventory | roots / parent | Candidate table → ask batch |
-| Host-port A→B | `source_root=A` + `implementation_target=B` | Preflight/profile A; contrast B; packet for B |
+| In-place | project root | `direct-vue3`: `direct-vue3` + `vite` + `single-cutover` |
+| A→B / 并入 / iframe 收编 | `source_root=A` + `implementation_target=B` | `host-port-direct`: `direct-vue3` + `existing-vite` + `host-port` |
 
-Normalize per `references/dual-entry-and-batching.md`. One batch = **workspace ×
-build variant × scope** (A→B: workspace=A; scope often `page-closure`).
+- Several candidate projects and none named → show the candidate table and ask
+  which one. No packet is written for the table.
+- Same git repo with a separate Vue3 host that A moves into is `host-port`, not
+  in-place. §1 then needs `source_root`, `implementation_target`,
+  `forbid_source_mutation: yes`.
+- Check CJS, `require.context` and UMD hits against the active build and
+  replacement cost. If keeping webpack is justified, record
+  `build_axis: cli5-webpack5` with the evidence; the path id stays the same.
+- `vue_major=3` → say in chat that there is nothing to upgrade and stop, writing
+  no files. Write a `residual-audit` packet only when the user asks for one;
+  naming this skill is not asking.
 
-## Default recommended path
+One batch = **workspace × build variant × scope**. Details:
+`references/dual-entry-and-batching.md`, `references/migration-path-ladder.md`.
 
-- **In-place:** `compat-big-bang` (`compat` + `vite` + `single-cutover`) unless
-  evidence favors `direct-vue3` or coexistence. Deviating to in-place
-  `direct-vue3` requires a §3 `default_path_deviation:` line naming what compat
-  would have absorbed and which validations take over.
-  Check CJS, `require.context` and UMD hits against the active build and replacement cost. If keeping webpack is justified, record `build_axis: cli5-webpack5` under the same path id without Wave 1 `other`.
-- **A→B / 并入 / iframe 收编:** `host-port-direct` (`direct-vue3` +
-  `existing-vite` + `host-port`). §1 needs `source_root`,
-  `implementation_target`, `forbid_source_mutation: yes`. Compat is **not**
-  primary. Same git repo with a separate Vue3 host workspace is also
-  `host-port`, not in-place. Axes + Wave 1 `proceed:path:…` still required —
-  details in `references/migration-path-ladder.md`.
+## Questions: at most these three, only when triggered
+
+1. Which project, or which A→B target, when several fit and none was named.
+2. A package in real use that still has no reliable Vue 3 replacement after lookup.
+3. A specific behavior that definitely cannot be preserved.
+
+Ask question 1 first if it applies. Put the rest in **one** message after the
+analysis, each with evidence, a recommendation and the cost of the other choice.
+Everything else takes the default in `references/user-decision-catalog.md` and is
+listed in §7 as `默认采用`; the user can change any of them at any time.
+
+Plain language is a valid answer; never ask for a fixed reply string.「按建议来」
+settles the questions listed in that message and nothing raised later. Record the
+user's words in §7. **A finished report is not consent to change code.**
 
 ## Workflow
 
-1. Preflight; ask every triggered Wave 0 setup confirm in **one** message, each
-   with a recommendation and a verbatim reply
-   (`references/user-decision-catalog.md`). Exit `5` → `blocked`.
-2. Light inventory (`"<skill-dir>/scripts/profile_inventory.py"`). Cover
-   `references/subsystem-inventory.md`. Record `lockfile_status`
+1. Preflight. Exit `5` → `blocked`.
+2. Light inventory (`"<skill-dir>/scripts/profile_inventory.py"`). Already on
+   Vue 3 → stop here. Cover `references/subsystem-inventory.md`. Record `lockfile_status`
    `present|absent|unparsed`; gate stays `frozen` unless `present`. Bind the
    packet to `repo_revision` and state `browser_support_floor` (§1 anchors).
-   `vue_major=3` → stop, or declare status `entry_mode: residual-audit` and use
-   the residual packet shape in `references/report-contract.md`; never write a
-   Vue2-baseline packet over an already-Vue3 workspace.
 3. Build the Node compatibility matrix from current pins/`engines`/CI/container
    evidence and the **exact selected target versions** of the build, test, SSR,
    and package-manager toolchain. Do not call this a universal “Vue 3 minimum”:
    use registry metadata and official docs as of `evidence_as_of`. Classify it
    as `compatible` / `upgrade-required` / `conflict` / `unknown`; put any Node
-   transition under the `build` subsystem and name `same-node`,
-   `upgrade-before-vue`, or `temporary-dual-node` strategy.
+   transition under the `build` subsystem with one exact `selected_node_version`.
 4. Classify subsystems (`risk`, readiness, `required_for_path`) and Vue-related
-   packages (`ready` / `needs-major` / `replace` / `unknown` / `unused`).
-5. Pick `recommended_path` + three axes; name recipes; never execute. Give every
+   packages (`ready` / `needs-major` / `replace` / `unknown` / `unused`). Look
+   every `unknown` up before keeping it.
+5. Write the path and axes; name recipes; never execute. Give every
    named recipe one `recipe_constraints` row (`after` + `atomic`) per
    `references/implementation-sequencing-constraints.md` — order and atomicity
    are code facts, not a schedule.
 6. Map impact (`references/impact-and-validation.md`); cite
-   `references/official-docs-index.md`. Fact vs inference. Composition rewrite
-   out of scope. Complete §10 人工补搜检查. Register every `Vue.prototype.$*`
+   `references/official-docs-index.md`. Fact vs inference. Complete §10
+   人工补搜检查. Register every `Vue.prototype.$*`
    and `globalProperties` / `provide/inject` target. UI/CSS triggers → full
    `ui_visual_risk`; a UI-kit `replace`/`needs-major` also needs
-   `### ui_behavior_contract` and `ui_cutover_staging:` (details in
-   `references/impact-and-validation.md` and `references/report-contract.md`).
-   Dev and build are two runtime lanes: one named validation each, plus a `console-baseline`.
-7. Draft packet + Decision Records for path and every §7 subsystem. Keep scope
-   `人工答复` separate from exact `分叉人工答复`; every §2 `unknown` package needs
-   one owner/action token before `complete`.
-8. Confirmation queue (`references/human-confirmation-gates.md`): Wave 1 path;
-   after path decided, Wave 2+ ready High/blocker / required subsystems.
-   Record → regenerate → Agent review → `analysis_status=complete`.
+   `### ui_behavior_contract` and `ui_cutover_staging: with-runtime`.
+   Nothing reports leftover Vue 2 calls at runtime, so every silent-break hit
+   needs an interaction check. Dev and build are two runtime lanes: one named
+   validation each, plus a `console-baseline`.
+7. Write the packet with §7 filled in: settled rows, plus `needs_user` rows for
+   triggered questions. Decision Records for the path and every High / blocker /
+   required subsystem. Run the validator.
+8. Report in chat: the conclusion, the questions if any, and where the defaults
+   are listed. On an answer: update §7, recompute what it affects, validate again.
 9. Stop. Do not open implementation plans.
-
-任何自然语言概括放行或委托代选（包括「继续 / 全部放行 / 按你的建议来 / 你替我选」）**≠** proceed/confirm token. Re-prompt verbatim
-`confirm:…` / `proceed:path:…` / `proceed:subsystem:…` menus, recommendation
-first. Wave here = a confirmation batch, not a caller's session phase.
 
 ## Output
 
-1. Explicit `--output-dir` **is** confirmation — do not re-ask. The candidate
-   `<project-root>/.vue2-to-vue3-upgrade-analysis` (after `confirm:output-dir`)
-   is standalone-only: a caller that owns an evidence root must pass
-   `--output-dir`. Until confirmed: read-only.
+1. `--output-dir` or the place the user named, else
+   `<project-root>/.vue2-to-vue3-upgrade-analysis`; for A→B the root is B, since
+   A stays untouched. Write there and state the absolute path; do not ask. A
+   caller that owns an evidence root must pass `--output-dir`.
 2. Bundle: `vue2-to-vue3-upgrade-report.md`, `upgrade-summary.json` (≤12 KiB),
    `inventory.json` when profiled, `decision-records/*.md`.
 3. Multi-batch:
@@ -151,32 +153,24 @@ python -B "<skill-dir>/scripts/profile_inventory.py" --project-root <dir> [--jso
 Exit `0` pass / `3` errors / `4` missing. Pass = shape only. Fixtures:
 `fixtures/valid-report*.md`, `decision-records/`, `evidence-complete/`.
 
-## Status axes
+## Completion gate
 
-| Axis | Meaning |
+| Field | Values |
 |---|---|
 | `analysis_status` | `partial` / `blocked` / `complete` |
 | `decision_status` | `needs_choice` / `not_needed` / `decided` |
-| `batch_implementation_gate` | `frozen` / `ready` (handoff only). `partial` + `frozen` is a valid triage endpoint; do not add a mode token. `complete` still needs the queue clear |
+| `batch_implementation_gate` | `frozen` / `ready` (handoff only) |
 | `implementation_readiness` | always `not_assessed` |
-| also required | `behavior_parity_required`, `network_mode`, `report_path`, `evidence_as_of` |
 
-UI-kit / Tailwind / mixed tables / scoped-style risk →
-`visual_acceptance_required=yes` + §5 `ui_visual_risk`. Never `complete` while
-queue has `ready`/`pending`. Gate `ready` needs lockfile `present` + all High /
-blocker / required rows `decided` — still never install/codemod from this skill.
-
-## Completion gate
-
-Preflight OK; profiled; path+axes; recipes named not run; Composition scoped
-out; Node current/target contracts evidenced and transition decided; High /
-blocker / required queued+recorded; queue clear; DRs complete; validator `0`;
-Agent review → `analysis_status=complete`.
+`complete` needs: preflight OK; profiled; path and axes written; recipes named,
+not run; Node current and target contracts evidenced; no `needs_user` row left;
+online evidence; Decision Records present; validator `0`. Gate `ready` also needs
+lockfile `present` and every High / blocker / required row `decided`. Otherwise
+`partial` + `frozen` is a valid endpoint.
 
 ## Context budget and portability
 
-Return `upgrade-summary.json` by default (includes `lockfile_status`,
-`named_recipes`, `named_validations`, `recipe_constraints`). Load the full report only for a named
+Return `upgrade-summary.json` by default. Load the full report only for a named
 section, one decision record for a named decision, and inventory only for a
 named evidence question. The output bundle must validate and remain useful
 when every other Skill folder is absent.
@@ -184,15 +178,14 @@ when every other Skill folder is absent.
 ## References
 
 **Minimum load (every run):** `references/environment-preflight.md`,
-`references/subsystem-inventory.md`, `references/human-confirmation-gates.md`,
-`references/user-decision-catalog.md`; plus `references/report-contract.md`
-before writing any packet — the validator enforces fields listed only there.
+`references/subsystem-inventory.md`, `references/user-decision-catalog.md`; plus
+`references/report-contract.md` before writing any packet — the validator
+enforces fields listed only there.
 
 **On demand:** `references/dual-entry-and-batching.md`,
 `references/migration-path-ladder.md`, `references/impact-and-validation.md`,
 `references/implementation-sequencing-constraints.md`,
 `references/official-docs-index.md`, `references/named-migration-recipes.md`,
 `references/common-upgrade-patterns.md`,
-`references/next-action-choice-menus.md`,
 `references/decision-record-schema.md`, `templates/decision-packet.md`,
 `templates/decision-record.md`, `scripts/`, `fixtures/`.

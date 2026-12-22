@@ -23,7 +23,7 @@ named recipe.
 | `console-baseline` | pre-upgrade runtime console output is captured under the same conditions as the later capture | §8 console validation; required whenever any post-cutover functional validation is named |
 | `node-lane` | the target toolchain's Node range is resolvable and selectable everywhere it is declared | §1 `target_node_requirement` + `node_transition_strategy` |
 | `first-install` | the first dependency install runs under the target lane | requires `node-lane` |
-| `runtime-cutover` | the Vue runtime has moved (alias to `@vue/compat`, or `vue@3` directly) | §3 `runtime_axis` |
+| `runtime-cutover` | `vue@3` is installed and the entry uses `createApp` | §3 `runtime_axis` |
 | `post-cutover` | the app boots on the Vue 3 runtime, on **every** lane the workspace has (dev and build) | anything only judgeable after boot |
 
 ## Constraint rules
@@ -41,13 +41,16 @@ named recipe.
    implementation stage. A console baseline is what separates an environmental
    error from an upgrade regression later; without it that split is an opinion.
 3. **`runtime-cutover` precedes mechanical codemods.** Codemod output is only
-   reviewable against a runtime that already reports the new semantics; running
+   reviewable against a runtime that already has the new semantics; running
    transforms first produces diffs nobody can falsify.
 4. **Atomicity is a property of the recipe, not of the schedule.**
    `atomic: yes` means the recipe has no intermediate state the workspace can
-   sit in — a runtime alias, a router factory swap, or a build-entry move either
+   sit in — the runtime swap, a router factory swap, or a build-entry move either
    lands whole or is reverted whole. `atomic: no` means it may land directory by
    directory with a reviewable diff per batch.
+   **Between `runtime-cutover` and the last `required_for_path=yes` recipe the
+   app does not run.** `atomic: no` recipes may still be reviewed directory by
+   directory in that window, but none of those batches is releasable by itself.
 5. **The rollback unit is the pre-upgrade revision on the old lane.** Proving
    rollback means a frozen install plus build of that revision, not reverting a
    single file. Name it whenever a recipe is `atomic: yes`.

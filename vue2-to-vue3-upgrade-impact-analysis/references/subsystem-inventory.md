@@ -11,15 +11,15 @@ the **installed target major** (resolved from registry metadata at
 | Subsystem id | What to detect | Migration document (interval) | Installed target |
 |---|---|---|---|
 | `core-vue` | `vue` major/version, SFC compiler | Vue 2→3 breaking index | `vue` 3.x + `@vue/compiler-sfc` at the **same exact version** |
-| `router` | `vue-router` | v3→v4 guide (primary cutover for a Vue2 workspace) | `vue-router` — `latest` has moved past v4; resolve and pin the major, and record v4-vs-v5 as a decision |
+| `router` | `vue-router` | v3→v4 guide (primary cutover for a Vue2 workspace) | `vue-router` — `latest` has moved past v4; resolve and pin the major. Default `router_major: 4`, listed in §7 |
 | `build` | Vue CLI / Webpack / Vite; multi-entry evidence (`build_entries`: `pages`, entry globs, `public/*.html`); browser floor (browserslist → Vite target / `@vitejs/plugin-legacy`); builder-selection signals `source_cjs_export`, `webpack_require_context`, `umd_library_export`; microfrontend signals `qiankun_loader`, `vite_plugin_qiankun` | Vite migration page **for the selected major**, or Vue CLI 5 / webpack 5 docs when `build_axis` stays `cli5-webpack5` | The builder named by `build_axis`. Vue CLI 5 + `vue-loader` 17 and a kept webpack 5 config are valid Vue 3 targets; do not treat Vite as mandatory |
-| `store` | Vuex / Pinia / both | Vuex 3→4, or Vuex→Pinia cookbook | In-place default is Vuex 4. Pinia only when the A→B host already uses it, or the user replies `confirm:store-target:pinia` |
+| `store` | Vuex / Pinia / both | Vuex 3→4, or Vuex→Pinia cookbook | In-place default is Vuex 4. Pinia only when the A→B host already uses it, or the user asks for it |
 | `ui` | Element UI / Ant Design Vue 1.x / Vuetify 2 / other | that library's own migration page | Matching Vue3 library (e.g. Element Plus), major resolved from registry |
 | `test` | `@vue/test-utils`, Jest/Vitest, E2E | test-utils v1→v2 | `@vue/test-utils` v2 line + Vitest/Jest Vue3 config |
 | `lint-ide` | eslint-plugin-vue, Vetur/Volar | eslint-plugin-vue Vue3 rule set | Vue3 eslint rules + Volar / `vue-tsc` |
 | `i18n-plugins` | vue-i18n; peer metadata; non-`vue-*` packages proven imported then registered via `Vue.use`; plugin/editor/grid name candidates are provisional only | `vue-i18n` v8→v9 guide | Resolve the installed major; later `vue-i18n` majors raise `engines.node` and must enter the Node matrix |
 | `composition-existing` | `@vue/composition-api` on Vue ≤2.6, and Vue 2.7 native `setup`. `ctx.root` / `ctx.parent` / `ctx.listeners` / `ctx.refs` are absent from the Vue 3 setup context | listeners-removed page; inventory key `composition_context_removed` | Remove the bridge plugin on Vue 3. Removed context fields are compatibility work, not a full Composition rewrite |
-| `blockers` | Packages with no Vue3 line, opaque/internal packages, unresolved plugin candidates | — | replace / fork / remove / defer decision |
+| `blockers` | Packages with no Vue3 line, opaque/internal packages, unresolved plugin candidates | — | one `package:<name>` row per package in §7: replace / fork / remove |
 
 ## Builder-selection evidence
 
@@ -29,15 +29,15 @@ sample paths for `source_cjs_export`, `webpack_require_context` and
 them. Compare the work to replace that behavior with the cost of keeping
 webpack during cutover. For an existing Vite project whose only CJS mention
 is a comment or a config file's own export, keep Vite. If a live webpack
-dependency justifies `cli5-webpack5`, record the reason in the path Decision
-Record under the same path id without Wave 1 `other`.
+dependency justifies `cli5-webpack5`, record the reason in §3 and in the `build`
+decision record. The path id stays the same.
 
 `qiankun_loader` identifies references to the qiankun runtime. A
 `vite_plugin_qiankun` import points to Vite integration. Check which host or
 sub-app uses each before selecting the build axis (`common-upgrade-patterns.md`).
-Rsbuild/Rspack is not an axis; if a human still wants it, that is Wave 1
-`other`, and the packet must keep `build_axis` inside `vite` / `cli5-webpack5` /
-`existing-vite`.
+Rsbuild/Rspack is not covered: `build_axis` accepts only `vite` / `cli5-webpack5` /
+`existing-vite`. If the user wants it, say this skill has no evidence for it and
+keep one of the three.
 
 ## Installed target major
 
@@ -50,8 +50,8 @@ two drift apart the moment upstream ships a new major. Concretely:
 - Never state an installed target as a bare number copied from this file or from
   a doc title. Resolve it, cite it, date it.
 - A bare install (`npm i <pkg>`) resolves `dist-tags.latest`. When `latest` is
-  ahead of the migration-guide interval, the gap itself is a decision the packet
-  must record, not an assumption.
+  ahead of the migration-guide interval, write the gap and the pinned major in §7
+  (`setting:target-versions`, or the fork value of that subsystem).
 - Do not resolve through `latest` / `next` / `rc` / `beta` / `edge` tags. Those
   tags are maintained per package and routinely point somewhere unexpected
   (a `next` tag can be years older than `latest`).
@@ -62,7 +62,7 @@ Subsystem rows are classified independently, but peer ranges are not: a router
 major can constrain the build tool and the store, a test runner can constrain
 the build tool, an i18n major can constrain Node. When a selected target's
 `peerDependencies` reach into another subsystem, record it on **both** rows —
-in the §4 说明 cell and in each subsystem decision record — as
+in the §4 说明 cell, and in the decision record when the subsystem has one — as
 `peer_conflicts: <package>@<version> → <peer> <range> (subsystem)`. An unrecorded
 peer range becomes an install-time warning or resolution failure that no
 subsystem owned.
@@ -71,18 +71,21 @@ subsystem owned.
 
 - If a Vue2-only package is already owned by a dedicated subsystem row
   (e.g. `element-ui` → `ui`, `vue-i18n` → `i18n-plugins`), do **not** also
-  queue `blockers` for that same package.
+  count it under `blockers`.
 - Set `blockers` risk to `n/a` (or list residuals only) and keep
   `queue_eligible=no` when every blocker package is covered elsewhere.
-- Queue `blockers` only for residual packages that have **no** dedicated
+- Use `blockers` only for residual packages that have **no** dedicated
   subsystem owner.
 - Dedicated ownership needs package-specific evidence (import/registration,
   peer metadata, or maintainer documentation). A name heuristic or a generic
   `i18n_mode` decision does not own the package; unresolved candidates go to
   `blockers`.
-- Regardless of owner, every §2 `unknown` package needs one D19 action token in
-  that owner's §4 note and `分叉人工答复`. This is not duplicate queueing: the
-  token decides the package action, while `proceed:subsystem:<id>` decides scope.
+- The subsystem row says the work is in scope; the `package:<name>` row says what
+  happens to that package. Regardless of owner, every package left as `unknown`
+  in §2 needs its own `package:` row, and only the user can settle it.
+- Look a package up before leaving it `unknown`: registry metadata, the upstream
+  repository, and a named successor. Not imported anywhere → `unused`. A
+  maintained Vue 3 replacement → `replace`. Neither of those is a question.
 
 ## Classification fields (per subsystem)
 
@@ -92,7 +95,7 @@ subsystem owned.
 | `risk` | `blocker` / `high` / `medium` / `low` / `n/a` |
 | `readiness` | `ready` / `needs-major` / `replace` / `unknown` / `unused` |
 | `required_for_path` | `yes` / `no` — path cannot hand off as `ready` unless every `yes` is `decided` |
-| `queue_eligible` | `yes` if `risk` in `blocker|high` **or** `required_for_path=yes`, after path decided |
+| `queue_eligible` | listed in §7: `yes` if `risk` in `blocker|high` **or** `required_for_path=yes`, and for every in-scope `router` / `store` / `i18n-plugins` / `test` |
 
 ## Default `required_for_path` (upgrade paths)
 
@@ -102,14 +105,15 @@ subsystem owned.
 | `router` | `yes` |
 | `build` | `yes` |
 | `ui` | `yes` (always `yes` when `risk=blocker`) |
-| `i18n-plugins` | `yes` when residual Vue2-only plugins/editors are `high`/`blocker` |
-| `store` / `test` / `lint-ide` / `composition-existing` | `no` unless caller expands |
+| `store` / `i18n-plugins` / `composition-existing` | In-place: `yes` when the source uses a Vue 2 line of the library (Vuex 3, vue-i18n 8, `@vue/composition-api`, a Vue2-only plugin or editor). It cannot install into a Vue 3 app, so the app does not boot until it moves. Otherwise `no` |
+| `test` / `lint-ide` | `no` unless caller expands |
 | `blockers` | `no` when deduped into dedicated rows; else `yes` for residual blockers |
 
 Any `in_scope` row with `risk` in `blocker|high` **must** set `required_for_path=yes`.
 
-Treat heuristic or `Vue.use` discoveries as `unknown` until peer metadata or an
-official/current maintainer source proves readiness. Never silently omit an
+The scanner reports heuristic and `Vue.use` discoveries as `unknown`, meaning not
+looked up yet. Resolve each against peer metadata or an official/current
+maintainer source before writing §2. Never silently omit an
 opaque package and never claim `replace` from its name alone.
 
 ## Composition API rule

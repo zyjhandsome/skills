@@ -38,53 +38,53 @@
 - lockfile：`package-lock.json`（示例）
 - lockfile_status: present
 - repo_revision: `3f2a1b7c9d0e`（git HEAD，样例；分析包绑定此仓库状态）
-- browser_support_floor: 无 browserslist 配置；Vite 默认 modern target（不含 IE11），已在 build 决策中确认
+- browser_support_floor: 无 browserslist 配置；Vite 默认 modern target（不含 IE11）
 - evidence_as_of: 2026-08-01
 - 报告路径（解析结果）：见状态表 `report_path`
-- 假设与限制：决策已确认；实施另授权
+- 假设与限制：未注明「用户决定」的项均为默认值，用户可随时改；实施另授权
 
 ## 2. 仓画像与依赖就绪度
 
 | 包名 | 当前版本 | Vue3 就绪度 | 建议 | 证据 |
 |---|---|---|---|---|
-| `vue` | 2.7.16 | needs-major | vue@3 + `@vue/compat` | lock |
+| `vue` | 2.7.16 | needs-major | 直接升到 vue@3 | lock |
 | `vue-router` | 3.6.5 | needs-major | vue-router@4 | lock |
 | `element-ui` | 2.15.14 | replace | element-plus | lock |
 | `@vue/cli-service` | 5.0.8 | needs-major | Vite | lock |
-| `vue-count-to` | 1.0.13 | unknown | 替代或移除 | lock |
+| `vue-count-to` | 1.0.13 | unknown | 用 countup.js 自行封装（用户决定） | lock |
 
 ## 3. 推荐迁移路径
 
-- 推荐路径 id：`compat-big-bang`（已确认）
-- runtime_axis: compat
+- 推荐路径 id：`direct-vue3`
+- runtime_axis: direct-vue3
 - build_axis: vite
 - topology_axis: single-cutover
-- ui_cutover_staging: after-runtime（compat 让 element-ui 在 Vue3 运行时下先继续工作，UI 库替换单独成步，缩小爆炸半径）
-- 理由：人工已 `proceed:path:compat-big-bang`
-- 备选路径：—
+- ui_cutover_staging: with-runtime（element-ui 不能在 Vue 3 上运行，UI 库必须同一次切换）
+- 理由：单个 Vue 2 仓原地升级；运行时、路由、构建和 UI 库同一次切换
+- 备选路径：—（入口已决定路径）
 - Composition API 全仓重写：另立项，本次不评估工作量
-- 命名配方（Name, never run）：`vue-compat`、`webpack-to-vite`、`gogocode-element`、`manual-router4`（本技能不执行）
+- 命名配方（Name, never run）：`manual-vue3-runtime`、`webpack-to-vite`、`gogocode-element`、`manual-router4`（本技能不执行）
 
 ## 4. 子系统影响清单
 
 | 子系统 | scope_status | 风险 | 就绪度 | required_for_path | 命名配方 | 说明 |
 |---|---|---|---|---|---|---|
-| `core-vue` | in_scope | high | needs-major | yes | `vue-compat` | 已 proceed |
-| `router` | in_scope | high | needs-major | yes | `manual-router4` | 已 proceed；`router_major: 4` |
-| `build` | in_scope | high | needs-major | yes | `webpack-to-vite` | 已 proceed |
-| `store` | in_scope | medium | needs-major | no | `manual-pinia-or-vuex4` | 未进队 |
-| `ui` | in_scope | blocker | replace | yes | `gogocode-element` | 已 proceed |
-| `test` | in_scope | medium | needs-major | no | — | 未进队 |
-| `lint-ide` | in_scope | medium | needs-major | no | `eslint-vue3` | 未进队 |
+| `core-vue` | in_scope | high | needs-major | yes | `manual-vue3-runtime` | 2.7 → 3 |
+| `router` | in_scope | high | needs-major | yes | `manual-router4` | vue-router 3 → 4，沿用 hash 路由 |
+| `build` | in_scope | high | needs-major | yes | `webpack-to-vite` | Vue CLI → Vite |
+| `store` | in_scope | medium | needs-major | yes | `manual-pinia-or-vuex4` | Vuex 3 → 4；Vuex 3 不能装进 Vue 3 应用 |
+| `ui` | in_scope | blocker | replace | yes | `gogocode-element` | Element UI → Element Plus |
+| `test` | in_scope | medium | needs-major | no | — | test-utils v1 |
+| `lint-ide` | in_scope | medium | needs-major | no | `eslint-vue3` | eslint-plugin-vue |
 | `i18n-plugins` | not_applicable | n/a | unused | no | — | 未命中 vue-i18n 或已证明归属的 Vue 插件 |
-| `composition-existing` | in_scope | low | unused | no | — | 未进队 |
-| `blockers` | in_scope | blocker | unknown | yes | — | 已 proceed；`vue-count-to`：`confirm:blocker:vue-count-to:replace` |
+| `composition-existing` | in_scope | low | unused | no | — | 未使用 composition-api 桥 |
+| `blockers` | in_scope | blocker | unknown | yes | — | vue-count-to；element-ui 已由 `ui` 覆盖 |
 
 ## 5. 分层影响分析
 
 | 层级 | 文件/模块 | 事实或推断 | 所需变更（仅描述，不实施） | 风险 |
 |---|---|---|---|---|
-| 代码 | `src/**` | 推断 | compat warning 清单清理 | 高 |
+| 代码 | `src/**` | 推断 | 按已移除 API 清单改写 | 高 |
 | 路由 | `src/router` | 事实 | Router 4 | 高 |
 | UI | Element 页面 | 事实 | Element Plus | 阻塞 |
 | 构建 | CLI | 事实 | Vite | 高 |
@@ -119,22 +119,31 @@
 |---|---|---|---|
 | UI | blocker | Element 大步 | https://element-plus.org/en-US/guide/migration.html |
 
-## 7. 确认队列
+## 7. 决策清单
 
-| 单元 | 类型 | 状态 | 问题 | 选项 |
-|---|---|---|---|---|
-| `path:compat-big-bang` | path | decided | 路径已确认 | `proceed:path:compat-big-bang` |
-| `subsystem:core-vue` | subsystem | decided | core-vue 纳入 | `proceed:subsystem:core-vue` |
-| `subsystem:router` | subsystem | decided | router 纳入 | `proceed:subsystem:router` |
-| `subsystem:build` | subsystem | decided | 构建同升纳入 | `proceed:subsystem:build` |
-| `subsystem:ui` | subsystem | decided | UI 大步纳入 | `proceed:subsystem:ui` |
-| `subsystem:blockers` | subsystem | decided | vue-count-to 替换纳入 | `proceed:subsystem:blockers` |
+| 决策项 | 类型 | 状态 | 来源 | 决定 | 依据 |
+|---|---|---|---|---|---|
+| `path:direct-vue3` | path | decided | 默认采用 | 原地直接升到 Vue 3 | 用户给的是单个 Vue 2 仓 |
+| `setting:project` | setting | decided | 默认采用 | `/repo/admin-web` | 仓内只有一个前端 workspace |
+| `setting:output-dir` | setting | decided | 默认采用 | `fixtures` | 用户没有指定输出目录 |
+| `setting:package-manager` | setting | decided | 默认采用 | npm | 仓内是 `package-lock.json` |
+| `setting:browsers` | setting | decided | 默认采用 | 现代浏览器，不含 IE11 | 没有 browserslist 配置，沿用 Vite 默认 target |
+| `setting:node` | setting | decided | 默认采用 | 沿用 Node 18 | §1 矩阵为 compatible，不需要升 Node |
+| `setting:target-versions` | setting | decided | 默认采用 | vue 3.5.18、vue-router 4、vuex 4、element-plus 2、vite 5.4.19 | 取 evidence_as_of 当日 registry 上互相兼容的稳定版 |
+| `subsystem:core-vue` | subsystem | decided | 默认采用 | 纳入 | Vue 运行时本身 |
+| `subsystem:router` | subsystem | decided | 默认采用 | 纳入；`router_major: 4` | 官方迁移文档区间是 3 → 4；`latest` 已是 5，裸装会装错 |
+| `subsystem:build` | subsystem | decided | 默认采用 | 纳入；Vue CLI → Vite | Vue CLI 只做维护，构建须同次切换 |
+| `subsystem:store` | subsystem | decided | 默认采用 | 纳入；`store_target: vuex4` | Vuex 4 改动最小；换 Pinia 可另立项 |
+| `subsystem:ui` | subsystem | decided | 默认采用 | 纳入；Element UI → Element Plus | element-ui 不能在 Vue 3 上运行 |
+| `subsystem:test` | subsystem | decided | 默认采用 | 纳入；`test_runner: keep` | 保留 Jest，只升 test-utils |
+| `subsystem:blockers` | subsystem | decided | 默认采用 | 纳入；处理方式见 `package:vue-count-to` | 该包在首页使用 |
+| `package:vue-count-to` | package | decided | 用户决定 | replace：用 countup.js 自行封装 | 用户答复「换成 countup.js 自己包一层」 |
 
 ## 8. 验证矩阵
 
 | 命名配方 | 实施期命令 | 失败证明什么 | 证据状态 |
 |---|---|---|---|
-| `vue-compat` | alias `vue` → `@vue/compat` 后构建 | 构建失败或缺 migration build | 待实施阶段 |
+| `manual-vue3-runtime` | 装 vue@3 并改用 `createApp` 后启动 dev 与 build | 入口仍走 Vue 2 API，应用起不来 | 待实施阶段 |
 | `webpack-to-vite` | `vite build`（人接受配置后） | 非 0 退出或 `base`/`publicPath` 错 | 待实施阶段 |
 | `gogocode-element` | Element 主表单/表格页渲染 | Plus 映射缺失或样式崩 | 待实施阶段 |
 | `manual-router4` | 登录跳转 + 404 通配 | history / catch-all 行为错 | 待实施阶段 |

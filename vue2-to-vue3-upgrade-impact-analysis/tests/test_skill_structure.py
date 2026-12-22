@@ -7,6 +7,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _read(*parts: str) -> str:
+    return ROOT.joinpath(*parts).read_text(encoding="utf-8")
+
+
+def _guidance_files() -> list[Path]:
+    """Everything an agent reads as instructions (not fixtures, not code)."""
+    files = [ROOT / "SKILL.md", ROOT / "agents" / "openai.yaml"]
+    for folder in ("references", "templates"):
+        files.extend(path for path in sorted((ROOT / folder).iterdir()) if path.is_file())
+    return files
+
+
 class SkillStructureTests(unittest.TestCase):
     def test_skill_frontmatter_and_size(self) -> None:
         content = (ROOT / "SKILL.md").read_text(encoding="utf-8")
@@ -66,8 +78,7 @@ class SkillStructureTests(unittest.TestCase):
             "official-docs-index.md",
             "named-migration-recipes.md",
             "common-upgrade-patterns.md",
-            "human-confirmation-gates.md",
-            "next-action-choice-menus.md",
+            "implementation-sequencing-constraints.md",
             "user-decision-catalog.md",
             "report-contract.md",
             "decision-record-schema.md",
@@ -83,15 +94,13 @@ class SkillStructureTests(unittest.TestCase):
         for token in (
             "https://v3-migration.vuejs.org/",
             "https://v3-migration.vuejs.org/breaking-changes/",
-            "https://v3-migration.vuejs.org/migration-build",
             "https://router.vuejs.org/guide/migration/",
             "https://test-utils.vuejs.org/migration/",
             "do not invent",
             "vue_filter_register",
             "listeners_removed",
             "2023-12-31",
-            "compatConfig",
-            "Two-layer modification-point model",
+            "closed by interaction, not by warnings",
             "https://vite.dev/guide/",
             "v4-to-v5",
         ):
@@ -102,7 +111,7 @@ class SkillStructureTests(unittest.TestCase):
             encoding="utf-8"
         )
         skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
-        self.assertIn("@vue/compat", recipes)
+        self.assertIn("| `manual-vue3-runtime` |", recipes)
         self.assertIn("gogocode", recipes)
         self.assertIn("vue-upgrade-tool", recipes)
         self.assertIn("manual-cli5-webpack5", recipes)
@@ -121,10 +130,11 @@ class SkillStructureTests(unittest.TestCase):
             "required_for_path",
             "runtime_axis:",
             "vue2-to-vue3-upgrade-report.md",
-            "确认队列",
+            "决策清单",
             "Composition API 全仓重写：另立项，本次不评估工作量",
             "upgrade-summary.json",
-            "路径未 `decided` 前",
+            "`默认采用`",
+            "`用户决定`",
             "人工补搜检查",
             "lockfile",
             "lockfile_status",
@@ -141,15 +151,102 @@ class SkillStructureTests(unittest.TestCase):
         ):
             self.assertIn(token, text)
 
-    def test_gates_reject_blanket_natural_language(self) -> None:
-        text = (ROOT / "references" / "human-confirmation-gates.md").read_text(
-            encoding="utf-8"
+    def test_only_the_direct_upgrade_is_offered(self) -> None:
+        retired = (
+            "compat-big-bang",
+            "microfrontend-coexist",
+            "deferred-inventory-only",
+            "default_path_deviation",
+            "after-runtime",
+            "runtime_axis: compat",
         )
-        self.assertIn("Natural-language answers", text)
-        self.assertIn("全部放行", text)
-        self.assertIn("Not** a proceed token", text)
-        self.assertIn("required_for_path=yes", text)
-        self.assertIn("handoff only", text.lower())
+        for path in _guidance_files():
+            text = path.read_text(encoding="utf-8")
+            for token in retired:
+                self.assertNotIn(token, text, f"{path.relative_to(ROOT)}: {token}")
+        # Mentions that remain must be about leftovers or say it is not used.
+        allowed = re.compile(r"no `@vue/compat`|not a recipe|rejects|不得|拒绝|不使用|residual|leftover|残留|compat_shims")
+        for path in _guidance_files():
+            lines = path.read_text(encoding="utf-8").splitlines()
+            for index, line in enumerate(lines):
+                if re.search(r"@vue/compat|vue-compat|compatConfig", line):
+                    context = " ".join(lines[max(0, index - 1) : index + 2])
+                    self.assertRegex(context, allowed, f"{path.relative_to(ROOT)}:{index + 1}")
+
+        skill = _read("SKILL.md")
+        ladder = _read("references", "migration-path-ladder.md")
+        for text in (skill, ladder):
+            self.assertIn("`direct-vue3`", text)
+            self.assertIn("`host-port-direct`", text)
+        self.assertIn("No warning layer", ladder)
+        self.assertIn("No working halfway state", ladder)
+
+    def test_user_never_has_to_reply_with_a_token(self) -> None:
+        # Menus of verbatim reply strings were the main cost of the old flow.
+        for path in _guidance_files():
+            text = path.read_text(encoding="utf-8")
+            found = re.findall(r"\b(?:confirm|proceed):[a-z<*]", text)
+            self.assertEqual(found, [], str(path.relative_to(ROOT)))
+            for token in ("人工答复", "确认队列", "human-confirmation-gates", "next-action-choice-menus"):
+                self.assertNotIn(token, text, str(path.relative_to(ROOT)))
+
+    def test_questions_are_capped_at_three_and_triggered(self) -> None:
+        catalog = _read("references", "user-decision-catalog.md")
+        section = catalog[
+            catalog.index("## 只问这三件事") : catalog.index("## 怎么问")
+        ]
+        rows = re.findall(r"(?m)^\| (\d+) \| .+? \| .+? \| .+? \| (`[^`]+`) \|$", section)
+        self.assertEqual(
+            rows,
+            [
+                ("1", "`setting:project`"),
+                ("2", "`package:<包名>`"),
+                ("3", "`behavior:<slug>`"),
+            ],
+        )
+        skill = _read("SKILL.md")
+        block = skill[skill.index("## Questions: at most these three") : skill.index("## Workflow")]
+        self.assertEqual(len(re.findall(r"(?m)^\d\. ", block)), 3)
+        self.assertIn("in **one** message", block)
+        self.assertIn("合并成一条消息", catalog)
+
+    def test_every_default_is_listed_and_the_path_is_not_a_question(self) -> None:
+        catalog = _read("references", "user-decision-catalog.md")
+        defaults = catalog[catalog.index("## 直接采用的默认值") : catalog.index("## 状态")]
+        for token in (
+            "path:<id>",
+            "setting:output-dir",
+            "setting:package-manager",
+            "setting:browsers",
+            "setting:node",
+            "setting:target-versions",
+            "router_major: 4",
+            "store_target: vuex4",
+            "i18n_mode: legacy",
+            "test_runner: keep",
+            "upgrade-before-vue",
+        ):
+            self.assertIn(token, defaults, token)
+        self.assertIn("默认值不是用户同意", catalog)
+        self.assertIn("not a question", _read("SKILL.md"))
+
+    def test_a_to_b_output_defaults_to_the_target_repo(self) -> None:
+        self.assertIn("for A→B the root is B", _read("SKILL.md"))
+        self.assertIn(
+            "指目标仓 B（`implementation_target`）", _read("references", "report-contract.md")
+        )
+        self.assertIn(
+            "A→B 时放在 B 的根目录", _read("references", "user-decision-catalog.md")
+        )
+
+    def test_finished_report_is_not_consent_to_implement(self) -> None:
+        self.assertIn(
+            "A finished report is not consent to change code", _read("SKILL.md")
+        )
+        catalog = _read("references", "user-decision-catalog.md")
+        self.assertIn("报告完成不等于同意改代码", catalog)
+        self.assertIn("handoff only", catalog)
+        self.assertIn("not_assessed", catalog)
 
     def test_blockers_dedupe_documented(self) -> None:
         text = (ROOT / "references" / "subsystem-inventory.md").read_text(
@@ -157,6 +254,7 @@ class SkillStructureTests(unittest.TestCase):
         )
         self.assertIn("dedupe", text.lower())
         self.assertIn("queue_eligible=no", text)
+        self.assertIn("`package:<name>`", text)
 
     def test_same_repo_host_is_host_port(self) -> None:
         text = (ROOT / "references" / "dual-entry-and-batching.md").read_text(
@@ -218,132 +316,73 @@ class SkillStructureTests(unittest.TestCase):
         ):
             self.assertTrue((fixture / name).is_file(), name)
 
-    def test_residual_audit_is_reachable_through_the_confirmation_menus(self) -> None:
-        # A path id that only the validator and the fixtures know about cannot be
-        # reached: the agent would have to invent the menu item it offers.
-        menus = (ROOT / "references" / "next-action-choice-menus.md").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn("proceed:path:residual-audit", menus)
-        # ...and it must stay off the upgrade menu, which is the whole point.
-        upgrade_menu = menus[: menus.index("proceed:path:residual-audit")]
-        self.assertNotIn("residual-audit", upgrade_menu)
-
-        gates = (ROOT / "references" / "human-confirmation-gates.md").read_text(
-            encoding="utf-8"
-        )
-        ladder = (ROOT / "references" / "migration-path-ladder.md").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn("residual-audit", gates)
-        self.assertIn("residual-audit", ladder)
-
-    def test_enumerated_subsystem_batch_is_allowed_but_blanket_is_not(self) -> None:
-        menus = (ROOT / "references" / "next-action-choice-menus.md").read_text(
-            encoding="utf-8"
-        )
-        gates = (ROOT / "references" / "human-confirmation-gates.md").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn("proceed:subsystem:<id>,<id>", menus)
-        for token in ("all", "*", "全部"):
-            self.assertIn(token, menus)
-        self.assertIn("proceed:subsystem:<id>,<id>", gates)
-        # Rejecting the whole token is what keeps a batch from half-applying.
-        self.assertIn("whole", gates)
-        # Enumerated ids are consent; blanket language still is not.
-        self.assertIn("全部放行", menus)
-        self.assertIn("全部放行", gates)
-
-
-    def test_every_confirm_topic_is_catalogued(self) -> None:
-        # A `confirm:` token the agent is told to emit but that no catalog row
-        # explains is a gate with no options, no recommendation and no cost of
-        # skipping it — which is how a decision silently becomes a default.
-        catalog = (ROOT / "references" / "user-decision-catalog.md").read_text(
-            encoding="utf-8"
-        )
-        sources = [ROOT / "SKILL.md"] + [
-            ROOT / "references" / name
-            for name in (
-                "environment-preflight.md",
-                "human-confirmation-gates.md",
-                "next-action-choice-menus.md",
-                "report-contract.md",
-            )
-        ]
-        emitted: set[str] = set()
-        for path in sources:
-            emitted.update(
-                re.findall(r"confirm:([a-z-]+)", path.read_text(encoding="utf-8"))
-            )
-        self.assertIn("output-dir", emitted)
-        catalogued = set(re.findall(r"confirm:([a-z-]+)", catalog))
-        self.assertLessEqual(emitted, catalogued, sorted(emitted - catalogued))
-
-    def test_catalog_gives_every_decision_a_recommendation_and_a_cost(self) -> None:
-        catalog = (ROOT / "references" / "user-decision-catalog.md").read_text(
-            encoding="utf-8"
-        )
-        for token in (
-            "建议",
-            "用户原样回复",
-            "未答复后果",
-            "proceed:batch:",
-            "confirm:node-strategy:upgrade-before-vue",
-            "confirm:network-mode:offline",
-            "confirm:browser-floor:",
-            "confirm:target-version:",
-            "confirm:behavior-parity:",
-            # Wave 0 must not grow a third queue type behind the validator's back.
-            "§7 类型` 仍只有 `path` / `subsystem`",
+    def test_residual_audit_runs_only_when_the_user_asks(self) -> None:
+        for parts in (
+            ("SKILL.md",),
+            ("references", "dual-entry-and-batching.md"),
+            ("references", "migration-path-ladder.md"),
         ):
-            self.assertIn(token, catalog, token)
-        # Blanket language stays rejected in the batch-answer shortcut too.
-        for token in ("all", "*", "全部"):
-            self.assertIn(token, catalog, token)
+            text = _read(*parts)
+            self.assertIn("residual-audit", text, parts)
+            self.assertRegex(text, r"only\s+when\s+the\s+user\s+asks", parts)
+        self.assertIn("只在用户主动要求时才写", _read("references", "report-contract.md"))
 
-    def test_fork_consent_has_a_separate_decision_record_field(self) -> None:
-        schema = (ROOT / "references" / "decision-record-schema.md").read_text(
-            encoding="utf-8"
-        )
-        template = (ROOT / "templates" / "decision-record.md").read_text(
-            encoding="utf-8"
-        )
-        for text in (schema, template):
-            self.assertIn("分叉人工答复", text)
-        self.assertIn("proceed:subsystem", schema)
-        self.assertIn("confirm:", schema)
+    def test_decision_record_says_who_decided(self) -> None:
+        for text in (
+            _read("references", "decision-record-schema.md"),
+            _read("templates", "decision-record.md"),
+        ):
+            for token in ("决策状态", "决策来源", "用户原话", "待指定"):
+                self.assertIn(token, text, token)
 
-    def test_node_target_menu_does_not_pin_a_stale_version(self) -> None:
+    def test_packet_template_uses_the_decision_list(self) -> None:
+        template = _read("templates", "decision-packet.md")
+        self.assertIn("## 7. 决策清单", template)
+        self.assertIn("| 决策项 | 类型 | 状态 | 来源 | 决定 | 依据 |", template)
+        self.assertIn("ui_cutover_staging: with-runtime", template)
+
+    def test_node_version_is_computed_not_pinned(self) -> None:
         sources = (
             ROOT / "references" / "user-decision-catalog.md",
-            ROOT / "references" / "next-action-choice-menus.md",
+            ROOT / "references" / "environment-preflight.md",
             ROOT.parent / "docs" / "vue2-to-vue3-upgrade-impact-analysis-playbook.md",
         )
         for path in sources:
+            if not path.is_file():
+                # The installed copy ships without the repository docs folder.
+                continue
             text = path.read_text(encoding="utf-8")
-            self.assertNotIn("confirm:node-target:22.12.0", text, str(path))
+            self.assertNotRegex(text, r"selected_node_version[:：]\s*`?v?\d", str(path))
             self.assertIn("evidence_as_of", text, str(path))
 
-    def test_recommendation_delegation_is_not_consent(self) -> None:
-        gates = (ROOT / "references" / "human-confirmation-gates.md").read_text(
-            encoding="utf-8"
-        )
-        skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
-        for text in (gates, skill):
-            self.assertIn("按你的建议来", text)
-            self.assertIn("token", text)
+    def test_vue2_only_runtime_libraries_move_in_the_cutover(self) -> None:
+        # Without a migration build, Vuex 3 or vue-i18n 8 keeps the app from booting.
+        text = _read("references", "subsystem-inventory.md")
+        defaults = text[text.index("## Default `required_for_path`") :]
+        row = next(line for line in defaults.splitlines() if line.startswith("| `store`"))
+        for token in ("i18n-plugins", "composition-existing", "`yes` when", "Vuex 3"):
+            self.assertIn(token, row, token)
+        for name in ("valid-report.md", "valid-report-complete.md"):
+            self.assertRegex(
+                _read("fixtures", name), r"\| `store` \| in_scope \| \w+ \| needs-major \| yes \|"
+            )
 
-    def test_offline_gate_is_defined_not_just_referenced(self) -> None:
-        preflight = (ROOT / "references" / "environment-preflight.md").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn("Offline confirm gate", preflight)
-        gate = preflight[preflight.index("Offline confirm gate") :]
-        # The gate has to say what each answer costs, not merely name itself.
-        for token in ("network_mode", "offline", "partial", "defer", "frozen"):
-            self.assertIn(token, gate, token)
+    def test_old_toolchain_has_a_node_fallback(self) -> None:
+        preflight = _read("references", "environment-preflight.md")
+        for token in ("ERR_OSSL_EVP_UNSUPPORTED", "--openssl-legacy-provider", "Do not ask"):
+            self.assertIn(token, preflight, token)
+        self.assertIn("temporary-dual-node", _read("references", "user-decision-catalog.md"))
+
+    def test_offline_run_still_writes_a_frozen_packet(self) -> None:
+        preflight = _read("references", "environment-preflight.md")
+        section = preflight[
+            preflight.index("## When the network is down") : preflight.index(
+                "## Node is a two-plane decision"
+            )
+        ]
+        for token in ("network_mode", "offline", "partial", "frozen", "unverified"):
+            self.assertIn(token, section, token)
+        self.assertIn("no question to ask", section)
 
 
 if __name__ == "__main__":

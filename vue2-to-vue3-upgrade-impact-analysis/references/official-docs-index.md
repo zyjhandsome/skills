@@ -32,35 +32,24 @@ catalog for `core-vue` modification points. Workflow:
 3. Cite the specific official page in §4/§5 and Decision Records.
 4. Treat unmapped high-risk APIs as evidence gaps, not silent omit.
 
-Static mapping alone is incomplete for behavioral breaks that leave weak
-source fingerprints.
+### Static candidates are closed by interaction, not by warnings
 
-### Migration Build (`@vue/compat`) = dynamic modification backlog
+A direct upgrade has no layer that reports leftover Vue 2 calls at runtime, so
+the catalog above is only half of the evidence:
 
-https://v3-migration.vuejs.org/migration-build — Vue 2–compatible behavior on
-the Vue 3 runtime. Compile/runtime **warnings drive the remaining edit backlog**.
-
-| Fact for the packet | Implication for this skill (Stage A) |
-|---|---|
-| Warnings enumerate residual Vue2 APIs still exercised | Name “compat warning 清零” in validation / `core-vue` DR; **do not** install compat or run the app here |
-| App-level compat MODE (e.g. MODE 2/3) sets default behavior | Path notes for `compat-big-bang`; exact MODE from fetched docs + project choice |
-| Per-component `compatConfig` can narrow exceptions | Call out when a few components need temporary Vue2 behavior while the rest migrate; still require a removal date |
-| Compat is a bridge, not the end state | Packet must plan drop-compat → standard `vue` |
-
-**Two-layer modification-point model (required mental model):**
-
-1. **Static (this stage):** inventory + breaking-changes checklist → candidate
-   modification points (fact when sampled; else gap).
-2. **Dynamic (implementation stage, name only):** Migration Build warnings →
-   ground-truth backlog and acceptance (“no residual compat warnings” on smoke
-   routes). Stage A records residual risk if warnings cannot be collected yet.
+1. **Candidates (this stage):** inventory hits + breaking-changes checklist + §10
+   manual lookup. Fact when sampled, otherwise a gap.
+2. **Closure (implementation stage, name only):** an interaction assertion per
+   candidate on every runtime lane (dev and build). A green build closes none of
+   the silent breaks. Behavior the static scan could not reach is a named
+   residual risk in §10.
 
 ## Canonical URLs by subsystem
 
 | Subsystem / topic | Canonical URL | Use for |
 |---|---|---|
 | `core-vue` breaking index | https://v3-migration.vuejs.org/breaking-changes/ | Static Vue2→3 modification catalog |
-| `core-vue` migration build | https://v3-migration.vuejs.org/migration-build | `@vue/compat`, warnings, `compatConfig` |
+| residual audit only: leftover `@vue/compat` | https://v3-migration.vuejs.org/migration-build | What a leftover alias or `compatConfig` still does. Never cite it as an upgrade step |
 | Framework recommendations | https://v3-migration.vuejs.org/recommendations | Vite / Pinia / Volar defaults |
 | `router` (3→4) | https://router.vuejs.org/guide/migration/ | Vue Router 3→4 primary cutover |
 | `router` (4→5 note) | https://router.vuejs.org/guide/migration/v4-to-v5 | v5 is a **major**, not a minor line; most 3→4 work stays on v4 docs, but the installed major must be pinned (see note below) |
@@ -82,11 +71,10 @@ page; do not invent Element Plus URLs for them.
 **`vue-router` major note.** The `latest` dist-tag has moved past v4 (currently
 the v5 line), so a bare `npm i vue-router` resolves to v5, not v4. Two separate
 facts must be recorded, never collapsed into one: the **migration document** for
-a Vue2 workspace is still v3→v4, while the **installed major** is its own
-decision that must be pinned and evidenced from registry metadata at
-`evidence_as_of`. `unplugin-vue-router` is deprecated upstream (merged into
+a Vue2 workspace is still v3→v4, while the **installed major** must be pinned
+(default 4) and evidenced from registry metadata at `evidence_as_of`. `unplugin-vue-router` is deprecated upstream (merged into
 vuejs/router, its deprecation notice points at the v4→v5 guide) — a hit on it is
-a router-major decision, not a version bump.
+a router-major change, not a version bump.
 
 ## High-signal breaking checklist
 
@@ -116,7 +104,7 @@ acceptable omission. This closes the "index knows, nobody checks" gap.
 | Render function `h` / API | — | https://v3-migration.vuejs.org/breaking-changes/render-function-api |
 | `$attrs` includes `class` / `style` | — | https://v3-migration.vuejs.org/breaking-changes/attrs-includes-class-style |
 | `v-if` + `v-for` precedence（Vue3 反转为 v-if 先） | `v_for_with_v_if` | https://v3-migration.vuejs.org/breaking-changes/v-if-v-for |
-| `.native` modifier removed（静默失效） | `native_modifier` | https://v3-migration.vuejs.org/breaking-changes/v-on-native-modifier-removed |
+| `.native` modifier removed（不报错；会不会失效看写法，见 `report-contract.md` 的人工补搜检查） | `native_modifier` | https://v3-migration.vuejs.org/breaking-changes/v-on-native-modifier-removed |
 | keyCode modifiers removed | `keycode_modifier` | https://v3-migration.vuejs.org/breaking-changes/keycode-modifiers |
 | Global registration (`Vue.component` / `Vue.directive` / `Vue.mixin`) → app instance | `global_component_register`, `global_directive_register`, `global_mixin_register` | https://v3-migration.vuejs.org/breaking-changes/global-api |
 | Custom directive hook renames (`bind`→`beforeMount`, `inserted`→`mounted`, …) | — | https://v3-migration.vuejs.org/breaking-changes/custom-directives |

@@ -12,14 +12,16 @@ Name the matching recipe; never run it in this skill. Record residuals in §10.
 
 - `element-ui` has no Vue3 line → `ui` risk `blocker` or `high`
 - Name `gogocode-element` + Element Plus migration / breaking-change discussion
-- Often cannot be sliced; call out「UI 大步」in path notes
+- The kit moves in the same cutover as Vue 3 and cannot be sliced off; call out
+  「UI 大步」in §3
 - Set `visual_acceptance_required=yes` and fill `ui_visual_risk`
 
 ## Pattern: Vuex
 
-- Vuex 4 supports Vue3 (install API change) — bridge OK
-- Prefer Pinia as long-term recommendation; coexistence possible during migration
-- Do not force Pinia rewrite if Vuex4 unblocks cutover — record residual
+- Default: Vuex 4 (`store_target: vuex4`). It supports Vue 3 and only the install
+  API changes
+- Pinia is the long-term recommendation; mention it as a follow-up. Move to it in
+  this upgrade only when the user asks, or when the A→B host already uses it
 - Name `manual-pinia-or-vuex4`
 
 ## Pattern: Filters / $listeners / .sync / event bus
@@ -55,7 +57,9 @@ Name the matching recipe; never run it in this skill. Record residuals in §10.
 ## Pattern: `vue-i18n` v8
 
 - v8 `Vue.use(VueI18n)` / `this.$i18n` → v9 `createI18n`
-- Name `manual-i18n`; decide legacy mode vs API update; keep locale fallback in §8
+- Default `i18n_mode: legacy`, which keeps `$t` calls as they are. First confirm
+  the pinned major still supports legacy mode
+- Name `manual-i18n`; keep locale fallback in §8
 
 ## Pattern: Functional components / JSX
 
@@ -69,5 +73,9 @@ Name the matching recipe; never run it in this skill. Record residuals in §10.
 
 ## Pattern: Microfrontend host
 
-- If qiankun / Module Federation detected, evaluate `microfrontend-coexist`
-  only when single-app cutover is impossible
+- If this workspace is a qiankun / Module Federation sub-app, upgrade it in place
+  like any other (`direct-vue3`) and record the host integration as a risk:
+  lifecycle exports, public path, shared dependencies, style isolation. Name one
+  §8 validation that mounts it inside the real host
+- If it is the host shell, list the sub-apps that share its Vue instance: a
+  shared `vue` 2.x external breaks them at the cutover

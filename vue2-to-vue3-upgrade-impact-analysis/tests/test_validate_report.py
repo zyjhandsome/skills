@@ -24,7 +24,7 @@ def _load_validator():
 
 DEFAULT_SUBSYSTEM_ROWS = """| 子系统 | scope_status | 风险 | 就绪度 | required_for_path | 命名配方 | 说明 |
 |---|---|---|---|---|---|---|
-| `core-vue` | in_scope | medium | needs-major | no | vue-compat | note |
+| `core-vue` | in_scope | medium | needs-major | no | manual-vue3-runtime | note |
 | `router` | in_scope | medium | needs-major | no | manual-router4 | note |
 | `build` | in_scope | medium | needs-major | no | webpack-to-vite | note |
 | `store` | in_scope | medium | needs-major | no | vuex4 | note |
@@ -54,10 +54,10 @@ MINIMAL_SECTIONS = """
 |---|---|---|---|---|
 | `vue` | 2.7.16 | needs-major | vue3 | lock |
 ## 3. 推荐迁移路径
-- 推荐路径 id：`compat-big-bang`
+- 推荐路径 id：`direct-vue3`
 - Composition API 全仓重写：另立项，本次不评估工作量
-- 命名配方（Name, never run）：vue-compat（本技能不执行）
-- runtime_axis: compat
+- 命名配方（Name, never run）：manual-vue3-runtime（本技能不执行）
+- runtime_axis: direct-vue3
 - build_axis: vite
 - topology_axis: single-cutover
 ## 4. 子系统影响清单
@@ -66,12 +66,12 @@ MINIMAL_SECTIONS = """
 分析说明（非占位）
 ## 6. 风险分级
 分析说明（非占位）
-## 7. 确认队列
+## 7. 决策清单
 {queue_table}
 ## 8. 验证矩阵
 | 命名配方 | 实施期命令 | 失败证明什么 | 证据状态 |
 |---|---|---|---|
-| vue-compat | alias vue to @vue/compat then build | missing migration build | 待实施阶段 |
+| manual-vue3-runtime | install vue@3 and boot with createApp | entry still calls Vue 2 APIs | 待实施阶段 |
 | manual-router4 | migrate router per Vue Router 4 guide | 404 or history break | 待实施阶段 |
 | webpack-to-vite | vite build after human-accept config | non-zero vite build | 待实施阶段 |
 | vuex4 | Vuex 4 install API smoke | store inject fail | 待实施阶段 |
@@ -124,33 +124,67 @@ def _status_block(
 """
 
 
+DEFAULT = "默认采用"
+USER = "用户决定"
+
+
+def _row(
+    unit: str,
+    status: str = "decided",
+    source: str = DEFAULT,
+    decision: str = "纳入",
+    basis: str = "仓内证据",
+) -> str:
+    return f"| `{unit}` | {unit.split(':', 1)[0]} | {status} | {source} | {decision} | {basis} |"
+
+
+DEFAULT_DECISION_ROWS = (
+    _row("setting:project", decision="admin-web"),
+    _row("setting:output-dir", decision="docs/"),
+    _row("setting:package-manager", decision="npm"),
+    _row("setting:browsers", decision="现代浏览器"),
+    _row("setting:node", decision="沿用 Node 18"),
+    _row("setting:target-versions", decision="vue 3.5.18"),
+    _row("subsystem:router", decision="纳入；`router_major: 4`"),
+    _row("subsystem:store", decision="纳入；`store_target: vuex4`"),
+    _row("subsystem:test", decision="纳入；`test_runner: keep`"),
+)
+
+
+def _decisions(*extra: str, path: str = "direct-vue3") -> str:
+    """The §7 table of an ordinary packet: every row a default, nothing asked."""
+    return "\n".join(
+        (
+            "| 决策项 | 类型 | 状态 | 来源 | 决定 | 依据 |",
+            "|---|---|---|---|---|---|",
+            _row(f"path:{path}", decision="原地直接升到 Vue 3"),
+            *DEFAULT_DECISION_ROWS,
+            *extra,
+        )
+    )
+
+
 def _record(
     unit: str,
     status: str = "decided",
     risk: str = "high",
-    fork_answer: str = "—",
+    source: str = DEFAULT,
+    words: str = "—",
 ) -> str:
-    typ, uid = unit.split(":", 1)
-    token = (
-        f"proceed:{typ}:{uid}"
-        if status == "decided"
-        else ("defer" if status == "deferred" else "other")
-    )
     return (
         "| 字段 | 内容 |\n|---|---|\n"
         f"| 单元键 | {unit} |\n"
-        f"| 类型 | {typ} |\n"
+        f"| 类型 | {unit.split(':', 1)[0]} |\n"
         "| 当前结论 | ok |\n"
         f"| 风险 | {risk} |\n"
         "| 命名配方 | x |\n"
         "| 兼容性证据（URL） | https://example.com |\n"
         "| 已命名验证项 | smoke |\n"
         "| 回滚触发条件 + 恢复目标 | revert |\n"
-        "| 责任人 | frontend |\n"
-        f"| 推荐确认选项 | proceed:{typ}:{uid} |\n"
-        f"| 确认队列状态 | {status} |\n"
-        f"| 人工答复 | {token} |\n"
-        f"| 分叉人工答复 | {fork_answer} |\n"
+        "| 责任人 | 待指定 |\n"
+        f"| 决策状态 | {status} |\n"
+        f"| 决策来源 | {source} |\n"
+        f"| 用户原话 | {words} |\n"
     )
 
 
@@ -266,11 +300,11 @@ class ValidateReportTests(unittest.TestCase):
             self._copy_complete_evidence(root)
             summary = root / "upgrade-summary.json"
             data = json.loads(summary.read_text(encoding="utf-8"))
-            data["recommended_path"] = "direct-vue3"
+            data["recommended_path"] = "host-port-direct"
             data["axes"] = {
                 "runtime": "direct-vue3",
-                "build": "vite",
-                "topology": "single-cutover",
+                "build": "existing-vite",
+                "topology": "host-port",
             }
             summary.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -293,100 +327,90 @@ class ValidateReportTests(unittest.TestCase):
             self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
             self.assertIn("decision_records", result.stdout + result.stderr)
 
-    def test_evidence_dir_rejects_scope_only_answer_for_router_fork(self) -> None:
+    def _edit(self, path: Path, *pairs: tuple[str, str]) -> None:
+        body = path.read_text(encoding="utf-8")
+        for old, new in pairs:
+            self.assertIn(old, body)
+            body = body.replace(old, new)
+        path.write_text(body, encoding="utf-8")
+
+    def _assert_evidence_rejected(self, root: Path, message: str) -> None:
+        result = self._run("--evidence-dir", str(root))
+        combined = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 3, combined)
+        self.assertIn(message, combined)
+
+    def test_evidence_dir_rejects_record_claiming_a_default_was_the_user(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "evidence"
             self._copy_complete_evidence(root)
-            record = root / "decision-records" / "subsystem__router.md"
-            body = record.read_text(encoding="utf-8").replace(
-                "| 分叉人工答复 | confirm:router-major:4 |",
-                "| 分叉人工答复 | — |",
+            self._edit(
+                root / "decision-records" / "subsystem__router.md",
+                ("| 决策来源 | 默认采用 |", "| 决策来源 | 用户决定 |"),
             )
-            record.write_text(body, encoding="utf-8")
+            self._assert_evidence_rejected(root, "决策来源 '用户决定' != §7 '默认采用'")
 
-            result = self._run("--evidence-dir", str(root))
-
-            self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
-            self.assertIn("分叉人工答复", result.stdout + result.stderr)
-            self.assertIn("confirm:router-major:4", result.stdout + result.stderr)
-
-    def test_evidence_dir_rejects_fork_token_marker_mismatch(self) -> None:
+    def test_evidence_dir_rejects_record_quoting_words_absent_from_the_list(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "evidence"
             self._copy_complete_evidence(root)
-            record = root / "decision-records" / "subsystem__router.md"
-            body = record.read_text(encoding="utf-8").replace(
-                "confirm:router-major:4",
-                "confirm:router-major:5",
+            self._edit(
+                root / "vue2-to-vue3-upgrade-report.md",
+                (
+                    "| `subsystem:router` | subsystem | decided | 默认采用 |",
+                    "| `subsystem:router` | subsystem | decided | 用户决定 |",
+                ),
+                ("官方迁移文档区间是 3 → 4；", "用户说「路由就用 4」；"),
             )
-            record.write_text(body, encoding="utf-8")
+            self._edit(
+                root / "decision-records" / "subsystem__router.md",
+                ("| 决策来源 | 默认采用 |", "| 决策来源 | 用户决定 |"),
+                ("| 用户原话 | — |", "| 用户原话 | 「都按最新的来」 |"),
+            )
+            self._assert_evidence_rejected(root, "用户原话 must repeat the words")
 
-            result = self._run("--evidence-dir", str(root))
+    def test_evidence_dir_rejects_fork_value_that_differs_from_the_list(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "evidence"
+            self._copy_complete_evidence(root)
+            self._edit(
+                root / "decision-records" / "subsystem__router.md",
+                ("`router_major: 4`", "`router_major: 5`"),
+            )
+            self._assert_evidence_rejected(root, "but §7 says '4'")
 
-            self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
-            self.assertIn("report-derived tokens", result.stdout + result.stderr)
-
-    def test_complete_unknown_package_requires_explicit_package_action(self) -> None:
+    def test_complete_unknown_package_requires_a_package_row(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "evidence"
             self._copy_complete_evidence(root)
             report = root / "vue2-to-vue3-upgrade-report.md"
-            body = report.read_text(encoding="utf-8").replace(
-                "`confirm:blocker:vue-count-to:replace`",
-                "replace（未记录人工 token）",
-            )
+            body = report.read_text(encoding="utf-8")
+            body, removed = re.subn(r"(?m)^\| `package:vue-count-to` \|.*\n", "", body)
+            self.assertEqual(removed, 1)
             report.write_text(body, encoding="utf-8")
-
-            result = self._run("--evidence-dir", str(root))
-
-            self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
-            self.assertIn("unknown package 'vue-count-to'", result.stdout + result.stderr)
+            self._assert_evidence_rejected(root, "unknown package 'vue-count-to'")
 
     def test_deferred_unknown_package_cannot_get_ready_gate(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "evidence"
             self._copy_complete_evidence(root)
-            report = root / "vue2-to-vue3-upgrade-report.md"
-            report.write_text(
-                report.read_text(encoding="utf-8").replace(
-                    "confirm:blocker:vue-count-to:replace",
-                    "confirm:blocker:vue-count-to:defer",
+            self._edit(
+                root / "vue2-to-vue3-upgrade-report.md",
+                (
+                    "| `package:vue-count-to` | package | decided |",
+                    "| `package:vue-count-to` | package | deferred |",
                 ),
-                encoding="utf-8",
             )
-            record = root / "decision-records" / "subsystem__blockers.md"
-            record.write_text(
-                record.read_text(encoding="utf-8").replace(
-                    "confirm:blocker:vue-count-to:replace",
-                    "confirm:blocker:vue-count-to:defer",
-                ),
-                encoding="utf-8",
-            )
+            self._assert_evidence_rejected(root, "blocked/deferred")
 
-            result = self._run("--evidence-dir", str(root))
-
-            self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
-            self.assertIn("must stay frozen", result.stdout + result.stderr)
-
-    def test_optional_store_needs_no_decision_until_it_enters_queue(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp) / "evidence"
-            self._copy_complete_evidence(root)
-            report = root / "vue2-to-vue3-upgrade-report.md"
-            body = report.read_text(encoding="utf-8").replace(
-                "| `store` | in_scope | medium | needs-major | no | `manual-pinia-or-vuex4` | 未进队 |",
-                "| `store` | in_scope | medium | needs-major | no | `manual-pinia-or-vuex4` | 已 proceed；`store_target: vuex4` |",
-            ).replace(
-                "| `subsystem:router` | subsystem | decided | router 纳入 | `proceed:subsystem:router` |",
-                "| `subsystem:router` | subsystem | decided | router 纳入 | `proceed:subsystem:router` |\n"
-                "| `subsystem:store` | subsystem | decided | store 主动扩入 | `proceed:subsystem:store` |",
-            )
-            report.write_text(body, encoding="utf-8")
-
-            result = self._run("--evidence-dir", str(root))
-
-            self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
-            self.assertIn("subsystem__store.md", result.stdout + result.stderr)
+    def test_optional_subsystem_and_settings_need_no_record(self) -> None:
+        # Records exist for what can break the cutover. The test runner and the
+        # settings are visible in §7, and that is enough.
+        report = FIXTURES / "evidence-complete" / "vue2-to-vue3-upgrade-report.md"
+        self.assertIn("| `subsystem:test` |", report.read_text(encoding="utf-8"))
+        records = {p.name for p in (report.parent / "decision-records").glob("*.md")}
+        self.assertNotIn("subsystem__test.md", records)
+        self.assertFalse([name for name in records if name.startswith("setting")])
 
     def test_evidence_dir_rejects_named_recipe_summary_drift(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -437,15 +461,11 @@ class ValidateReportTests(unittest.TestCase):
             root = Path(tmp)
             body = _status_block(report_path=str(root.resolve())) + MINIMAL_SECTIONS.format(
                 subsystem_table=_high_ui_table().replace(
-                    "| `core-vue` | in_scope | medium | needs-major | no | vue-compat | note |",
-                    "| `core-vue` | in_scope | high | needs-major | yes | vue-compat | note |",
+                    "| `core-vue` | in_scope | medium | needs-major | no | manual-vue3-runtime | note |",
+                    "| `core-vue` | in_scope | high | needs-major | yes | manual-vue3-runtime | note |",
                 ),
-                queue_table=(
-                    "| 单元 | 类型 | 状态 | 问题 | 选项 |\n"
-                    "|---|---|---|---|---|\n"
-                    "| `path:compat-big-bang` | path | decided | ok | proceed:path:compat-big-bang |\n"
-                    "| `subsystem:core-vue` | subsystem | decided | ok | proceed:subsystem:core-vue |\n"
-                    "| `subsystem:ui` | subsystem | decided | ok | proceed:subsystem:ui |"
+                queue_table=_decisions(
+                    _row("subsystem:core-vue"), _row("subsystem:ui")
                 ),
             )
             if "实施需另授权" not in body:
@@ -457,8 +477,8 @@ class ValidateReportTests(unittest.TestCase):
             report.write_text(body, encoding="utf-8")
             records = root / "decision-records"
             records.mkdir()
-            (records / "migration-path__compat-big-bang.md").write_text(
-                _record("path:compat-big-bang"), encoding="utf-8"
+            (records / "migration-path__direct-vue3.md").write_text(
+                _record("path:direct-vue3"), encoding="utf-8"
             )
             (records / "subsystem__ui.md").write_text(
                 _record("subsystem:ui", risk="blocker"), encoding="utf-8"
@@ -469,19 +489,14 @@ class ValidateReportTests(unittest.TestCase):
 
     def test_rejects_name_recipe_without_never_run(self) -> None:
         body = _status_block(
-            analysis="partial", decision="needs_choice", gate="frozen"
+            analysis="partial", decision="decided", gate="frozen"
         ) + MINIMAL_SECTIONS.format(
             subsystem_table=DEFAULT_SUBSYSTEM_ROWS,
-            queue_table=(
-                "| 单元 | 类型 | 状态 | 问题 | 选项 |\n"
-                "|---|---|---|---|---|\n"
-                "| `path:compat-big-bang` | path | ready | ok | "
-                "`proceed:path:compat-big-bang` / `defer` / `other` |"
-            ),
+            queue_table=_decisions(),
         )
         body = body.replace(
-            "- 命名配方（Name, never run）：vue-compat（本技能不执行）",
-            "- 命名配方：vue-compat",
+            "- 命名配方（Name, never run）：manual-vue3-runtime（本技能不执行）",
+            "- 命名配方：manual-vue3-runtime",
         )
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "report.md"
@@ -490,37 +505,17 @@ class ValidateReportTests(unittest.TestCase):
             self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
             self.assertIn("Name-never-run", result.stdout)
 
-    def test_rejects_subsystem_ready_before_path_decided(self) -> None:
-        body = _status_block(
-            analysis="partial", decision="needs_choice", gate="frozen"
-        ) + MINIMAL_SECTIONS.format(
-            subsystem_table=_high_ui_table(),
-            queue_table=(
-                "| 单元 | 类型 | 状态 | 问题 | 选项 |\n"
-                "|---|---|---|---|---|\n"
-                "| `path:compat-big-bang` | path | ready | ok | "
-                "`proceed:path:compat-big-bang` / `defer` |\n"
-                "| `subsystem:ui` | subsystem | ready | ok | `proceed:subsystem:ui` / `defer` |"
-            ),
-        )
-        with tempfile.TemporaryDirectory() as tmp:
-            report = Path(tmp) / "report.md"
-            report.write_text(body, encoding="utf-8")
-            result = self._run(str(report))
-            self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
-            self.assertIn("before path is decided", result.stdout)
+    def test_rejects_list_that_hides_a_setting_default(self) -> None:
+        body = (FIXTURES / "valid-report.md").read_text(encoding="utf-8")
+        body = re.sub(r"(?m)^\| `setting:browsers` \|.*\n", "", body)
+        self._assert_probe_rejected(body, "setting:browsers")
 
     def test_rejects_missing_lockfile_baseline(self) -> None:
         body = _status_block(
-            analysis="partial", decision="needs_choice", gate="frozen"
+            analysis="partial", decision="decided", gate="frozen"
         ) + MINIMAL_SECTIONS.format(
             subsystem_table=DEFAULT_SUBSYSTEM_ROWS,
-            queue_table=(
-                "| 单元 | 类型 | 状态 | 问题 | 选项 |\n"
-                "|---|---|---|---|---|\n"
-                "| `path:compat-big-bang` | path | ready | ok | "
-                "`proceed:path:compat-big-bang` / `defer` |"
-            ),
+            queue_table=_decisions(),
         )
         body = body.replace(
             "- lockfile：`package-lock.json`\n- lockfile_status: present",
@@ -535,15 +530,10 @@ class ValidateReportTests(unittest.TestCase):
 
     def test_rejects_missing_target_node_requirement(self) -> None:
         body = _status_block(
-            analysis="partial", decision="needs_choice", gate="frozen"
+            analysis="partial", decision="decided", gate="frozen"
         ) + MINIMAL_SECTIONS.format(
             subsystem_table=DEFAULT_SUBSYSTEM_ROWS,
-            queue_table=(
-                "| 单元 | 类型 | 状态 | 问题 | 选项 |\n"
-                "|---|---|---|---|---|\n"
-                "| `path:compat-big-bang` | path | ready | ok | "
-                "`proceed:path:compat-big-bang` / `defer` |"
-            ),
+            queue_table=_decisions(),
         )
         body = body.replace("- target_node_requirement: ^18.0.0 || >=20.0.0\n", "")
         with tempfile.TemporaryDirectory() as tmp:
@@ -558,11 +548,7 @@ class ValidateReportTests(unittest.TestCase):
             root = Path(tmp)
             body = _status_block(report_path=str(root.resolve())) + MINIMAL_SECTIONS.format(
                 subsystem_table=DEFAULT_SUBSYSTEM_ROWS,
-                queue_table=(
-                    "| 单元 | 类型 | 状态 | 问题 | 选项 |\n"
-                    "|---|---|---|---|---|\n"
-                    "| `path:compat-big-bang` | path | decided | ok | proceed:path:compat-big-bang |"
-                ),
+                queue_table=_decisions(),
             )
             body = body.replace(
                 "- target_node_requirement: ^18.0.0 || >=20.0.0",
@@ -581,8 +567,8 @@ class ValidateReportTests(unittest.TestCase):
             report.write_text(body, encoding="utf-8")
             records = root / "decision-records"
             records.mkdir()
-            (records / "migration-path__compat-big-bang.md").write_text(
-                _record("path:compat-big-bang"), encoding="utf-8"
+            (records / "migration-path__direct-vue3.md").write_text(
+                _record("path:direct-vue3"), encoding="utf-8"
             )
             result = self._run("--evidence-dir", str(root))
             self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
@@ -590,15 +576,10 @@ class ValidateReportTests(unittest.TestCase):
 
     def test_upgrade_required_node_makes_build_high_and_required(self) -> None:
         body = _status_block(
-            analysis="partial", decision="needs_choice", gate="frozen"
+            analysis="partial", decision="decided", gate="frozen"
         ) + MINIMAL_SECTIONS.format(
             subsystem_table=DEFAULT_SUBSYSTEM_ROWS,
-            queue_table=(
-                "| 单元 | 类型 | 状态 | 问题 | 选项 |\n"
-                "|---|---|---|---|---|\n"
-                "| `path:compat-big-bang` | path | ready | ok | "
-                "`proceed:path:compat-big-bang` / `defer` |"
-            ),
+            queue_table=_decisions(),
         )
         body = body.replace(
             "- node_compatibility_status: compatible",
@@ -619,11 +600,7 @@ class ValidateReportTests(unittest.TestCase):
             root = Path(tmp)
             body = _status_block(report_path=str(root.resolve())) + MINIMAL_SECTIONS.format(
                 subsystem_table=DEFAULT_SUBSYSTEM_ROWS,
-                queue_table=(
-                    "| 单元 | 类型 | 状态 | 问题 | 选项 |\n"
-                    "|---|---|---|---|---|\n"
-                    "| `path:compat-big-bang` | path | decided | ok | proceed:path:compat-big-bang |"
-                ),
+                queue_table=_decisions(),
             )
             body = body.replace(
                 "- lockfile：`package-lock.json`",
@@ -638,8 +615,8 @@ class ValidateReportTests(unittest.TestCase):
             report.write_text(body, encoding="utf-8")
             records = root / "decision-records"
             records.mkdir()
-            (records / "migration-path__compat-big-bang.md").write_text(
-                _record("path:compat-big-bang"), encoding="utf-8"
+            (records / "migration-path__direct-vue3.md").write_text(
+                _record("path:direct-vue3"), encoding="utf-8"
             )
             result = self._run("--evidence-dir", str(root))
             self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
@@ -647,17 +624,12 @@ class ValidateReportTests(unittest.TestCase):
 
     def test_rejects_missing_axis_markers(self) -> None:
         body = _status_block(
-            analysis="partial", decision="needs_choice", gate="frozen"
+            analysis="partial", decision="decided", gate="frozen"
         ) + MINIMAL_SECTIONS.format(
             subsystem_table=DEFAULT_SUBSYSTEM_ROWS,
-            queue_table=(
-                "| 单元 | 类型 | 状态 | 问题 | 选项 |\n"
-                "|---|---|---|---|---|\n"
-                "| `path:compat-big-bang` | path | ready | ok | "
-                "`proceed:path:compat-big-bang` / `defer` |"
-            ),
+            queue_table=_decisions(),
         )
-        body = body.replace("- runtime_axis: compat\n", "")
+        body = body.replace("- runtime_axis: direct-vue3\n", "")
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "report.md"
             report.write_text(body, encoding="utf-8")
@@ -667,15 +639,10 @@ class ValidateReportTests(unittest.TestCase):
 
     def test_rejects_missing_manual_gap_checklist(self) -> None:
         body = _status_block(
-            analysis="partial", decision="needs_choice", gate="frozen"
+            analysis="partial", decision="decided", gate="frozen"
         ) + MINIMAL_SECTIONS.format(
             subsystem_table=DEFAULT_SUBSYSTEM_ROWS,
-            queue_table=(
-                "| 单元 | 类型 | 状态 | 问题 | 选项 |\n"
-                "|---|---|---|---|---|\n"
-                "| `path:compat-big-bang` | path | ready | ok | "
-                "`proceed:path:compat-big-bang` / `defer` |"
-            ),
+            queue_table=_decisions(),
         )
         body = body.replace(
             "### 人工补搜检查\n"
@@ -696,15 +663,10 @@ class ValidateReportTests(unittest.TestCase):
 
     def test_rejects_checklist_title_without_required_items(self) -> None:
         body = _status_block(
-            analysis="partial", decision="needs_choice", gate="frozen"
+            analysis="partial", decision="decided", gate="frozen"
         ) + MINIMAL_SECTIONS.format(
             subsystem_table=DEFAULT_SUBSYSTEM_ROWS,
-            queue_table=(
-                "| 单元 | 类型 | 状态 | 问题 | 选项 |\n"
-                "|---|---|---|---|---|\n"
-                "| `path:compat-big-bang` | path | ready | ok | "
-                "`proceed:path:compat-big-bang` / `defer` |"
-            ),
+            queue_table=_decisions(),
         )
         body = body.replace(
             "### 人工补搜检查\n"
@@ -723,38 +685,30 @@ class ValidateReportTests(unittest.TestCase):
             self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
             self.assertIn("manual checklist missing item", result.stdout)
 
-    def test_rejects_high_subsystem_missing_from_queue(self) -> None:
+    def test_rejects_high_subsystem_missing_from_decision_list(self) -> None:
         body = _status_block(
-            analysis="partial", decision="needs_choice", gate="frozen"
+            analysis="partial", decision="decided", gate="frozen"
         ) + MINIMAL_SECTIONS.format(
             subsystem_table=DEFAULT_SUBSYSTEM_ROWS.replace(
-                "| `core-vue` | in_scope | medium | needs-major | no | vue-compat | note |",
-                "| `core-vue` | in_scope | high | needs-major | yes | vue-compat | note |",
+                "| `core-vue` | in_scope | medium | needs-major | no | manual-vue3-runtime | note |",
+                "| `core-vue` | in_scope | high | needs-major | yes | manual-vue3-runtime | note |",
             ),
-            queue_table=(
-                "| 单元 | 类型 | 状态 | 问题 | 选项 |\n"
-                "|---|---|---|---|---|\n"
-                "| `path:compat-big-bang` | path | ready | ok | "
-                "`proceed:path:compat-big-bang` / `defer` |"
-            ),
+            queue_table=_decisions(),
         )
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "report.md"
             report.write_text(body, encoding="utf-8")
             result = self._run(str(report))
             self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
-            self.assertIn("missing from confirmation queue", result.stdout)
+            self.assertIn("the §7 decision list", result.stdout)
 
     def test_rejects_deferred_blocker_with_ready_gate(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             body = _status_block(report_path=str(root.resolve())) + MINIMAL_SECTIONS.format(
                 subsystem_table=_high_ui_table(),
-                queue_table=(
-                    "| 单元 | 类型 | 状态 | 问题 | 选项 |\n"
-                    "|---|---|---|---|---|\n"
-                    "| `path:compat-big-bang` | path | decided | ok | proceed:path:compat-big-bang |\n"
-                    "| `subsystem:ui` | subsystem | deferred | ok | proceed:subsystem:ui / defer |"
+                queue_table=_decisions(
+                    _row("subsystem:ui", "deferred", USER, "以后再做", "用户说「UI 以后再说」")
                 ),
             )
             body = body.replace(
@@ -765,11 +719,11 @@ class ValidateReportTests(unittest.TestCase):
             report.write_text(body, encoding="utf-8")
             records = root / "decision-records"
             records.mkdir()
-            (records / "migration-path__compat-big-bang.md").write_text(
-                _record("path:compat-big-bang"), encoding="utf-8"
+            (records / "migration-path__direct-vue3.md").write_text(
+                _record("path:direct-vue3"), encoding="utf-8"
             )
             (records / "subsystem__ui.md").write_text(
-                _record("subsystem:ui", "deferred", "blocker"), encoding="utf-8"
+                _record("subsystem:ui", "deferred", "blocker", USER, "「UI 以后再说」"), encoding="utf-8"
             )
             result = self._run("--evidence-dir", str(root))
             self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
@@ -778,17 +732,12 @@ class ValidateReportTests(unittest.TestCase):
     def test_rejects_bare_dot_report_path(self) -> None:
         body = _status_block(
             analysis="partial",
-            decision="needs_choice",
+            decision="decided",
             gate="frozen",
             report_path=".",
         ) + MINIMAL_SECTIONS.format(
             subsystem_table=DEFAULT_SUBSYSTEM_ROWS,
-            queue_table=(
-                "| 单元 | 类型 | 状态 | 问题 | 选项 |\n"
-                "|---|---|---|---|---|\n"
-                "| `path:compat-big-bang` | path | ready | ok | "
-                "`proceed:path:compat-big-bang` / `defer` |"
-            ),
+            queue_table=_decisions(),
         )
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "report.md"
@@ -800,17 +749,12 @@ class ValidateReportTests(unittest.TestCase):
     def test_rejects_wrong_absolute_report_path(self) -> None:
         body = _status_block(
             analysis="partial",
-            decision="needs_choice",
+            decision="decided",
             gate="frozen",
             report_path="C:/totally/wrong",
         ) + MINIMAL_SECTIONS.format(
             subsystem_table=DEFAULT_SUBSYSTEM_ROWS,
-            queue_table=(
-                "| 单元 | 类型 | 状态 | 问题 | 选项 |\n"
-                "|---|---|---|---|---|\n"
-                "| `path:compat-big-bang` | path | ready | ok | "
-                "`proceed:path:compat-big-bang` / `defer` |"
-            ),
+            queue_table=_decisions(),
         )
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "report.md"
@@ -821,17 +765,13 @@ class ValidateReportTests(unittest.TestCase):
 
     def test_rejects_unknown_path_id(self) -> None:
         body = _status_block(
-            analysis="partial", decision="needs_choice", gate="frozen"
+            analysis="partial", decision="decided", gate="frozen"
         ) + MINIMAL_SECTIONS.format(
             subsystem_table=DEFAULT_SUBSYSTEM_ROWS,
-            queue_table=(
-                "| 单元 | 类型 | 状态 | 问题 | 选项 |\n"
-                "|---|---|---|---|---|\n"
-                "| `path:banana-path` | path | ready | ok | proceed:path:banana-path |"
-            ),
+            queue_table=_decisions(path="banana-path"),
         )
         body = body.replace(
-            "- 推荐路径 id：`compat-big-bang`",
+            "- 推荐路径 id：`direct-vue3`",
             "- 推荐路径 id：`banana-path`",
         )
         with tempfile.TemporaryDirectory() as tmp:
@@ -843,19 +783,14 @@ class ValidateReportTests(unittest.TestCase):
 
     def test_rejects_incomplete_default_subsystem_set(self) -> None:
         body = _status_block(
-            analysis="partial", decision="needs_choice", gate="frozen"
+            analysis="partial", decision="decided", gate="frozen"
         ) + MINIMAL_SECTIONS.format(
             subsystem_table=(
                 "| 子系统 | scope_status | 风险 | 就绪度 | required_for_path | 命名配方 | 说明 |\n"
                 "|---|---|---|---|---|---|---|\n"
                 "| `core-vue` | in_scope | medium | needs-major | no | vue | note |"
             ),
-            queue_table=(
-                "| 单元 | 类型 | 状态 | 问题 | 选项 |\n"
-                "|---|---|---|---|---|\n"
-                "| `path:compat-big-bang` | path | ready | ok | "
-                "`proceed:path:compat-big-bang` / `defer` |"
-            ),
+            queue_table=_decisions(),
         )
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "report.md"
@@ -866,18 +801,12 @@ class ValidateReportTests(unittest.TestCase):
 
     def test_rejects_axis_conflict_with_path_preset(self) -> None:
         body = _status_block(
-            analysis="partial", decision="needs_choice", gate="frozen"
+            analysis="partial", decision="decided", gate="frozen"
         ) + MINIMAL_SECTIONS.format(
             subsystem_table=DEFAULT_SUBSYSTEM_ROWS,
-            queue_table=(
-                "| 单元 | 类型 | 状态 | 问题 | 选项 |\n"
-                "|---|---|---|---|---|\n"
-                "| `path:compat-big-bang` | path | ready | ok | "
-                "`proceed:path:compat-big-bang` / `defer` |"
-            ),
+            queue_table=_decisions(),
         )
-        body = body.replace("runtime_axis: compat", "runtime_axis: direct-vue3")
-        body = body.replace("topology_axis: single-cutover", "topology_axis: coexist")
+        body = body.replace("topology_axis: single-cutover", "topology_axis: host-port")
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "report.md"
             report.write_text(body, encoding="utf-8")
@@ -885,16 +814,12 @@ class ValidateReportTests(unittest.TestCase):
             self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
             self.assertIn("conflicts with", result.stdout)
 
-    def test_rejects_queue_path_mismatch_recommended(self) -> None:
+    def test_rejects_decision_path_mismatch_recommended(self) -> None:
         body = _status_block(
-            analysis="partial", decision="needs_choice", gate="frozen"
+            analysis="partial", decision="decided", gate="frozen"
         ) + MINIMAL_SECTIONS.format(
             subsystem_table=DEFAULT_SUBSYSTEM_ROWS,
-            queue_table=(
-                "| 单元 | 类型 | 状态 | 问题 | 选项 |\n"
-                "|---|---|---|---|---|\n"
-                "| `path:direct-vue3` | path | ready | ok | proceed:path:direct-vue3 |"
-            ),
+            queue_table=_decisions(path="host-port-direct"),
         )
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "report.md"
@@ -905,15 +830,10 @@ class ValidateReportTests(unittest.TestCase):
 
     def test_rejects_missing_evidence_as_of(self) -> None:
         body = _status_block(
-            analysis="partial", decision="needs_choice", gate="frozen"
+            analysis="partial", decision="decided", gate="frozen"
         ) + MINIMAL_SECTIONS.format(
             subsystem_table=DEFAULT_SUBSYSTEM_ROWS,
-            queue_table=(
-                "| 单元 | 类型 | 状态 | 问题 | 选项 |\n"
-                "|---|---|---|---|---|\n"
-                "| `path:compat-big-bang` | path | ready | ok | "
-                "`proceed:path:compat-big-bang` / `defer` |"
-            ),
+            queue_table=_decisions(),
         )
         body = body.replace("| evidence_as_of | 2026-08-01 |\n", "")
         with tempfile.TemporaryDirectory() as tmp:
@@ -928,11 +848,7 @@ class ValidateReportTests(unittest.TestCase):
             root = Path(tmp)
             body = _status_block(report_path=str(root.resolve())) + MINIMAL_SECTIONS.format(
                 subsystem_table=DEFAULT_SUBSYSTEM_ROWS,
-                queue_table=(
-                    "| 单元 | 类型 | 状态 | 问题 | 选项 |\n"
-                    "|---|---|---|---|---|\n"
-                    "| `path:compat-big-bang` | path | decided | ok | proceed:path:compat-big-bang |"
-                ),
+                queue_table=_decisions(),
             )
             body = body.replace(
                 f"| report_path | {root.resolve()} |",
@@ -942,11 +858,11 @@ class ValidateReportTests(unittest.TestCase):
             report.write_text(body, encoding="utf-8")
             records = root / "decision-records"
             records.mkdir()
-            bad = _record("path:compat-big-bang").replace(
+            bad = _record("path:direct-vue3").replace(
                 "https://example.com",
                 "not-a-url",
             )
-            (records / "migration-path__compat-big-bang.md").write_text(
+            (records / "migration-path__direct-vue3.md").write_text(
                 bad, encoding="utf-8"
             )
             result = self._run("--evidence-dir", str(root))
@@ -955,15 +871,10 @@ class ValidateReportTests(unittest.TestCase):
 
     def test_rejects_single_line_shallow_checklist(self) -> None:
         body = _status_block(
-            analysis="partial", decision="needs_choice", gate="frozen"
+            analysis="partial", decision="decided", gate="frozen"
         ) + MINIMAL_SECTIONS.format(
             subsystem_table=DEFAULT_SUBSYSTEM_ROWS,
-            queue_table=(
-                "| 单元 | 类型 | 状态 | 问题 | 选项 |\n"
-                "|---|---|---|---|---|\n"
-                "| `path:compat-big-bang` | path | ready | ok | "
-                "`proceed:path:compat-big-bang` / `defer` |"
-            ),
+            queue_table=_decisions(),
         )
         body = body.replace(
             "### 人工补搜检查\n"
@@ -989,15 +900,10 @@ class ValidateReportTests(unittest.TestCase):
 
     def test_rejects_missing_repo_revision_anchor(self) -> None:
         body = _status_block(
-            analysis="partial", decision="needs_choice", gate="frozen"
+            analysis="partial", decision="decided", gate="frozen"
         ) + MINIMAL_SECTIONS.format(
             subsystem_table=DEFAULT_SUBSYSTEM_ROWS,
-            queue_table=(
-                "| 单元 | 类型 | 状态 | 问题 | 选项 |\n"
-                "|---|---|---|---|---|\n"
-                "| `path:compat-big-bang` | path | ready | ok | "
-                "`proceed:path:compat-big-bang` / `defer` |"
-            ),
+            queue_table=_decisions(),
         )
         body = body.replace("- repo_revision: 3f2a1b7c9d0e\n", "")
         with tempfile.TemporaryDirectory() as tmp:
@@ -1046,23 +952,7 @@ class ValidateReportTests(unittest.TestCase):
     def test_host_port_rejects_compat_runtime(self) -> None:
         body = (FIXTURES / "valid-report-host-port.md").read_text(encoding="utf-8")
         body = body.replace("runtime_axis: direct-vue3", "runtime_axis: compat")
-        with tempfile.TemporaryDirectory() as tmp:
-            report = Path(tmp) / "vue2-to-vue3-upgrade-report.md"
-            # report_path in status must match parent dir name for path check —
-            # write under a dir named like status report_path or patch status.
-            body = body.replace("| report_path | fixtures |", f"| report_path | {tmp} |")
-            body = body.replace(
-                "| summary_path | fixtures/upgrade-summary.json |",
-                f"| summary_path | {Path(tmp).as_posix()}/upgrade-summary.json |",
-            )
-            report.write_text(body, encoding="utf-8")
-            result = self._run(str(report))
-            self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
-            combined = result.stdout + result.stderr
-            self.assertTrue(
-                "host-port" in combined and ("compat" in combined or "conflicts" in combined),
-                combined,
-            )
+        self._assert_probe_rejected(body, "invalid runtime_axis:")
 
     def test_host_port_requires_source_markers(self) -> None:
         body = (FIXTURES / "valid-report-host-port.md").read_text(encoding="utf-8")
@@ -1088,6 +978,22 @@ class ValidateReportTests(unittest.TestCase):
         )
         report.write_text(body, encoding="utf-8")
         return self._run(str(report))
+
+    def _assert_probe_rejected(self, body: str, *messages: str) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self._probe_report(body, tmp)
+            combined = result.stdout + result.stderr
+            self.assertEqual(result.returncode, 3, combined)
+            for message in messages:
+                self.assertIn(message, combined)
+
+    def _fixture(self, name: str, *pairs: tuple[str, str]) -> str:
+        """Read a fixture and apply edits, failing if an edit no longer matches."""
+        body = (FIXTURES / name).read_text(encoding="utf-8")
+        for old, new in pairs:
+            self.assertIn(old, body)
+            body = body.replace(old, new)
+        return body
 
     def test_rejects_ui_kit_swap_without_behavior_contract(self) -> None:
         body = (FIXTURES / "valid-report.md").read_text(encoding="utf-8")
@@ -1171,12 +1077,12 @@ class ValidateReportTests(unittest.TestCase):
     def test_recipe_notes_are_not_recipe_ids(self) -> None:
         module = _load_validator()
         self.assertEqual(
-            module.extract_recipe_ids("`vue-compat` (none after runtime); n/a"),
-            {"vue-compat"},
+            module.extract_recipe_ids("`eslint-vue3` (none after runtime); n/a"),
+            {"eslint-vue3"},
         )
         self.assertEqual(
-            module.extract_recipe_ids("`vue-compat`, `gogocode-vue`"),
-            {"vue-compat", "gogocode-vue"},
+            module.extract_recipe_ids("`manual-vue3-runtime`, `gogocode-vue`"),
+            {"manual-vue3-runtime", "gogocode-vue"},
         )
 
     def test_fixture_manual_gap_rows_are_unique(self) -> None:
@@ -1259,65 +1165,181 @@ class ValidateReportTests(unittest.TestCase):
             result = self._probe_report(body, tmp)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-    def test_rejects_decided_subsystem_without_its_fork_marker(self) -> None:
-        # `proceed:subsystem:router` says the router comes along, not which major
-        # gets installed. Without the fork on the row, a packet where nobody
-        # chose reads exactly like one where the human did.
-        body = (FIXTURES / "valid-report-complete.md").read_text(encoding="utf-8")
-        body = body.replace("已 proceed；`router_major: 4`", "已 proceed")
-        with tempfile.TemporaryDirectory() as tmp:
-            result = self._probe_report(body, tmp)
-            self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
-            self.assertIn("router_major", result.stdout + result.stderr)
-
-    def test_rejects_fork_marker_outside_its_allowed_values(self) -> None:
-        body = (FIXTURES / "valid-report-complete.md").read_text(encoding="utf-8")
-        body = body.replace("`router_major: 4`", "`router_major: 3`")
-        with tempfile.TemporaryDirectory() as tmp:
-            result = self._probe_report(body, tmp)
-            self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
-            self.assertIn("invalid router_major", result.stdout + result.stderr)
-
-    def test_subsystem_not_yet_decided_needs_no_fork_marker(self) -> None:
-        # The fork is asked with the subsystem, so it cannot be required before
-        # the row is decided — otherwise every draft packet would fail.
-        body = (FIXTURES / "valid-report.md").read_text(encoding="utf-8")
-        self.assertIn("| `subsystem:router` | subsystem | pending |", body)
-        self.assertNotIn("router_major", body)
-        with tempfile.TemporaryDirectory() as tmp:
-            result = self._probe_report(body, tmp)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-
-    def test_rejects_inplace_direct_vue3_without_default_deviation(self) -> None:
-        # Single-repo in-place defaults to compat-big-bang; dropping the compat
-        # layer has to be argued, not silently preset.
-        body = (FIXTURES / "valid-report.md").read_text(encoding="utf-8")
-        body = body.replace("推荐路径 id：`compat-big-bang`", "推荐路径 id：`direct-vue3`")
-        body = body.replace("- runtime_axis: compat", "- runtime_axis: direct-vue3")
-        body = body.replace(
-            "| `compat-big-bang` | path |", "| `direct-vue3` | path |"
-        ).replace("proceed:path:compat-big-bang", "proceed:path:direct-vue3")
-        with tempfile.TemporaryDirectory() as tmp:
-            result = self._probe_report(body, tmp)
-            self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
-            self.assertIn("default_path_deviation", result.stdout + result.stderr)
-
-    def test_accepts_inplace_direct_vue3_with_default_deviation(self) -> None:
-        body = (FIXTURES / "valid-report.md").read_text(encoding="utf-8")
-        body = body.replace("推荐路径 id：`compat-big-bang`", "推荐路径 id：`direct-vue3`")
-        body = body.replace(
-            "- runtime_axis: compat",
-            "- runtime_axis: direct-vue3\n"
-            "- default_path_deviation: 放弃 compat 对 .sync / filters 静默失效族的兜底，"
-            "改由逐点交互断言覆盖；理由是 compat 移除期债务大于收益",
+    def test_rejects_decided_subsystem_without_its_fork_value(self) -> None:
+        # "The router comes along" does not say which major gets installed. The
+        # value has a default, so the list has to show which one was taken.
+        body = self._fixture(
+            "valid-report-complete.md", ("纳入；`router_major: 4`", "纳入")
         )
-        body = body.replace(
-            "| `compat-big-bang` | path |", "| `direct-vue3` | path |"
-        ).replace("proceed:path:compat-big-bang", "proceed:path:direct-vue3")
+        self._assert_probe_rejected(body, "router_major")
+
+    def test_rejects_fork_value_outside_its_allowed_values(self) -> None:
+        body = self._fixture(
+            "valid-report-complete.md", ("`router_major: 4`", "`router_major: 3`")
+        )
+        self._assert_probe_rejected(body, "invalid router_major")
+
+    def test_rejects_in_scope_fork_that_is_not_listed(self) -> None:
+        # `store` is optional for the cutover, but its default still picks a
+        # library, so leaving the row out would hide the choice from the user.
+        body = self._fixture("valid-report-complete.md")
+        body = re.sub(r"(?m)^\| `subsystem:store` \|.*\n", "", body)
+        self._assert_probe_rejected(body, "§7 must list subsystem:store")
+
+    def test_rejects_every_retired_compat_and_coexist_value(self) -> None:
+        # The skill has one runtime mode. Old packets and old habits must fail
+        # loudly instead of passing as an unusual but accepted plan.
+        path_line = "推荐路径 id：`direct-vue3`"
+        staging = "ui_cutover_staging: with-runtime"
+        cases = {
+            "compat path": ((path_line, "推荐路径 id：`compat-big-bang`"), "unknown 推荐路径 id"),
+            "coexist path": ((path_line, "推荐路径 id：`microfrontend-coexist`"), "unknown 推荐路径 id"),
+            "inventory path": ((path_line, "推荐路径 id：`deferred-inventory-only`"), "unknown 推荐路径 id"),
+            "compat runtime": (("runtime_axis: direct-vue3", "runtime_axis: compat"), "invalid runtime_axis:"),
+            "coexist topology": (("topology_axis: single-cutover", "topology_axis: coexist"), "invalid topology_axis:"),
+            "kit after runtime": ((staging, "ui_cutover_staging: after-runtime"), "invalid ui_cutover_staging"),
+            "compat recipe": (("`manual-vue3-runtime`", "`vue-compat`"), "names 'vue-compat'"),
+            "compat plan": (("- 理由：", "- 理由：先用 @vue/compat 过渡；"), "§3 plans @vue/compat"),
+        }
+        for name, (edit, message) in cases.items():
+            with self.subTest(name):
+                self._assert_probe_rejected(
+                    self._fixture("valid-report-complete.md", edit), message
+                )
+
+    def test_saying_compat_is_not_used_is_allowed(self) -> None:
+        body = self._fixture(
+            "valid-report-complete.md", ("- 理由：", "- 理由：不使用 @vue/compat；")
+        )
         with tempfile.TemporaryDirectory() as tmp:
             result = self._probe_report(body, tmp)
-            combined = result.stdout + result.stderr
-            self.assertNotIn("default_path_deviation", combined)
+            self.assertNotIn("@vue/compat", result.stdout + result.stderr)
+
+    def test_rejects_settled_row_without_a_source(self) -> None:
+        body = self._fixture(
+            "valid-report-complete.md",
+            ("| `setting:node` | setting | decided | 默认采用 |", "| `setting:node` | setting | decided | — |"),
+        )
+        self._assert_probe_rejected(body, "a settled row must say")
+
+    def test_rejects_user_decision_without_the_users_words(self) -> None:
+        # A blanket "sounds good" is consent, a default is not. Requiring the
+        # quote is what stops one from being recorded as the other.
+        body = self._fixture(
+            "valid-report-complete.md",
+            ("用户答复「换成 countup.js 自己包一层」", "用户已同意"),
+        )
+        self._assert_probe_rejected(body, "quotes nothing")
+
+    def test_rejects_package_and_behavior_settled_by_default(self) -> None:
+        cases = {
+            "package": ("| `package:vue-count-to` | package | decided | 用户决定 |",
+                        "| `package:vue-count-to` | package | decided | 默认采用 |"),
+            "behavior": ("| `package:vue-count-to` | package |",
+                         "| `behavior:count-animation` | behavior | decided | 默认采用 | keep：保留动画 | 首页 |\n"
+                         "| `package:vue-count-to` | package |"),
+        }
+        for unit_type, edit in cases.items():
+            with self.subTest(unit_type):
+                self._assert_probe_rejected(
+                    self._fixture("valid-report-complete.md", edit),
+                    f"only the user can settle a {unit_type} row",
+                )
+
+    def test_rejects_package_decision_without_an_action(self) -> None:
+        body = self._fixture(
+            "valid-report-complete.md", ("| replace：用 countup.js", "| 用 countup.js")
+        )
+        self._assert_probe_rejected(body, "决定 must start with one of")
+
+    def test_rejects_deferral_by_default(self) -> None:
+        body = self._fixture(
+            "valid-report-complete.md",
+            ("| `subsystem:test` | subsystem | decided |", "| `subsystem:test` | subsystem | deferred |"),
+        )
+        self._assert_probe_rejected(body, "only the user may defer")
+
+    def test_behavior_parity_follows_the_accepted_changes(self) -> None:
+        parity_no = ("| behavior_parity_required | yes |", "| behavior_parity_required | no |")
+        accepted = (
+            "| `package:vue-count-to` | package |",
+            "| `behavior:count-animation` | behavior | decided | 用户决定 | accept：不再有计数动画 | 用户说「动画不要了」 |\n"
+            "| `package:vue-count-to` | package |",
+        )
+        self._assert_probe_rejected(
+            self._fixture("valid-report-complete.md", parity_no),
+            "behavior_parity_required=no requires",
+        )
+        self._assert_probe_rejected(
+            self._fixture("valid-report-complete.md", accepted),
+            "behavior_parity_required must be no",
+        )
+        both = self._fixture("valid-report-complete.md", parity_no, accepted)
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self._probe_report(both, tmp)
+            self.assertNotIn("behavior_parity_required", result.stdout + result.stderr)
+
+    def test_open_question_and_decision_status_imply_each_other(self) -> None:
+        self._assert_probe_rejected(
+            self._fixture(
+                "valid-report.md",
+                ("| decision_status | needs_choice |", "| decision_status | decided |"),
+            ),
+            "require decision_status=needs_choice",
+        )
+        self._assert_probe_rejected(
+            self._fixture(
+                "valid-report.md",
+                (
+                    "| `package:vue-count-to` | package | needs_user | — | 建议 replace：用 countup.js 自行封装 | 首页在用；",
+                    "| `package:vue-count-to` | package | decided | 用户决定 | replace：用 countup.js 自行封装 | 用户说「可以」；",
+                ),
+            ),
+            "requires a needs_user row",
+        )
+
+    def test_offline_packet_is_a_frozen_draft(self) -> None:
+        body = self._fixture(
+            "valid-report-complete.md", ("| network_mode | online |", "| network_mode | offline |")
+        )
+        self._assert_probe_rejected(
+            body,
+            "network_mode=offline forbids analysis_status=complete",
+            "network_mode=offline requires batch_implementation_gate=frozen",
+        )
+
+    def test_leftover_ie_target_is_settled_by_default(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "evidence"
+            self._copy_complete_evidence(root)
+            inventory = root / "inventory.json"
+            data = json.loads(inventory.read_text(encoding="utf-8"))
+            for query in ("> 1%, ie 11", "defaults, not ie 11"):
+                with self.subTest(query):
+                    data["browserslist"] = [query]
+                    inventory.write_text(json.dumps(data), encoding="utf-8")
+                    result = self._run("--evidence-dir", str(root))
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_residual_audit_runs_only_on_request(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            report = self._copy_residual_evidence(root)
+            self._edit(
+                report,
+                ("| `path:residual-audit` | path | decided | 用户决定 |", "| `path:residual-audit` | path | decided | 默认采用 |"),
+            )
+            self._assert_evidence_rejected(root, "runs only when the user asks for it")
+
+    def test_multi_batch_rejects_inventory_as_an_entry_kind(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "evidence"
+            batch = root / "inventory" / "desktop__variant-default__scope-full-stack"
+            self._copy_complete_evidence(batch)
+            (root / "BATCH-INDEX.md").write_text(
+                f"# Batch index\n\n- {batch.relative_to(root).as_posix()}\n", encoding="utf-8"
+            )
+            self._assert_evidence_rejected(root, "invalid multi-batch report layout")
 
     def test_rejects_validation_matrix_missing_named_recipe(self) -> None:
         body = (FIXTURES / "valid-report.md").read_text(encoding="utf-8")

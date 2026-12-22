@@ -62,7 +62,7 @@
 - build_axis: existing-vite
 - topology_axis: single-cutover
 - 理由：workspace 已完成运行时与构建切换，无 cutover 可规划；本包只对残留面定级并命名清理验证
-- 备选路径：—（不提出升级路径；若后续决定重构，另开分析）
+- 备选路径：—（不提出升级路径）
 - Composition API 全仓重写：另立项，本次不评估工作量
 - 命名配方（Name, never run）：`residual-compat-removal`、`residual-sync-prop-reresolve`（本技能不执行）
 
@@ -117,12 +117,18 @@
 |---|---|---|---|
 | core-vue | high | compat 未摘 + codemod 残留导致弹层回写静默失效 | https://v3-migration.vuejs.org/migration-build |
 
-## 7. 确认队列
+## 7. 决策清单
 
-| 单元 | 类型 | 状态 | 问题 | 选项 |
-|---|---|---|---|---|
-| `path:residual-audit` | path | decided | 已是 Vue3：确认本次只做残留审计、不提出升级路径 | `proceed:path:residual-audit` |
-| `subsystem:core-vue` | subsystem | decided | compat 摘除与 codemod 残留纳入清理面 | `proceed:subsystem:core-vue` |
+| 决策项 | 类型 | 状态 | 来源 | 决定 | 依据 |
+|---|---|---|---|---|---|
+| `path:residual-audit` | path | decided | 用户决定 | 只盘点上次迁移的残留 | 用户说「已经是 Vue 3 了，帮我查一下上次迁移留下的问题」 |
+| `setting:project` | setting | decided | 默认采用 | `/repo/legacy-portal` | 仓内只有一个前端 workspace |
+| `setting:output-dir` | setting | decided | 默认采用 | `fixtures/residual-audit` | 用户没有指定输出目录 |
+| `subsystem:core-vue` | subsystem | decided | 默认采用 | 纳入 | compat alias 未摘，且有 codemod 残留 |
+| `subsystem:router` | subsystem | decided | 默认采用 | 纳入；`router_major: 4` | 已装版本 |
+| `subsystem:store` | subsystem | decided | 默认采用 | 纳入；`store_target: pinia` | 已装版本 |
+| `subsystem:i18n-plugins` | subsystem | decided | 默认采用 | 纳入；`i18n_mode: none` | 没有使用 vue-i18n |
+| `subsystem:test` | subsystem | decided | 默认采用 | 纳入；`test_runner: keep` | 沿用现有测试工具 |
 
 ## 8. 验证矩阵
 

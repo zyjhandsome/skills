@@ -19,7 +19,7 @@
 | report_path | fixtures |
 | evidence_as_of | 2026-08-10 |
 
-**横幅：** 待人工确认·下一动作=提问（host-port 路径）
+**横幅：** 还差 1 个问题要用户回答（`behavior:iframe-refresh`）；其余均已采用默认值，见 §7
 
 ## 1. 基线与假设
 
@@ -46,15 +46,15 @@
 - repo_revision: `a1b2c3d4e5f6`（A 仓 git HEAD，样例；只读画像绑定此状态）
 - browser_support_floor: 跟随宿主 B 的 browserslist（modern target，不含 IE11）
 - evidence_as_of: 2026-08-10
-- 假设与限制：读 A 对照 B；compat 非主路径；不改 A；不实施；gate 跟 B lock
+- 假设与限制：读 A 对照 B；不改 A；不实施；gate 跟 B lock
 
 ## 2. 仓画像与依赖就绪度
 
 | 包名 | 当前版本 | Vue3 就绪度 | 建议 | 证据 |
 |---|---|---|---|---|
-| `vue` | 2.6.10 | needs-major | 在 B 使用已有 vue@3；不给 A 装 compat | package.json |
+| `vue` | 2.6.10 | needs-major | 用 B 已有的 vue@3；A 不升级 | package.json |
 | `vue-router` | 3.0.2 | needs-major | 适配 B 的 vue-router@4 | package.json |
-| `vuex` | 3.1.0 | needs-major | 对接 B store（Pinia/Vuex4） | package.json |
+| `vuex` | 3.1.0 | needs-major | 对接 B 已有的 Vuex 4 | package.json |
 | `element-ui` | 2.13.2 | replace | 映射 B UI（Element Plus 或宿主组件） | package.json |
 
 ## 3. 推荐迁移路径
@@ -64,10 +64,10 @@
 - build_axis: existing-vite
 - topology_axis: host-port
 - ui_cutover_staging: with-runtime（迁入 B 时直接落到宿主组件栈，A 侧不保留 element-ui 过渡态）
-- 理由：实施落点为已有 Vue3 宿主 B；页闭包适配迁入；@vue/compat 禁止作为主路径
-- 备选路径：`microfrontend-coexist`（仅当必须长期双部署）
+- 理由：目标是已有的 Vue 3 宿主 B；页面闭包适配后迁入
+- 备选路径：—（入口已决定路径）
 - Composition API 全仓重写：另立项，本次不评估工作量
-- 命名配方（Name, never run）：`manual-adapt-to-host`、`manual-router4-on-host`、`map-ui-to-host`（本技能不执行；vue-compat 非主路径）
+- 命名配方（Name, never run）：`manual-adapt-to-host`、`manual-router4-on-host`、`map-ui-to-host`（本技能不执行）
 - 宿主对照摘要：B 已是 Vue3 + Vite；A 的 Element UI 须映射到 B 组件栈
 
 ## 4. 子系统影响清单
@@ -124,14 +124,22 @@
 | UI 映射 | blocker | A Element UI vs B 栈 | https://element-plus.org/en-US/guide/migration.html |
 | 路由挂载 | high | iframe → 原生 | https://router.vuejs.org/guide/migration/ |
 
-## 7. 确认队列
+## 7. 决策清单
 
-| 单元 | 类型 | 状态 | 问题 | 选项 |
-|---|---|---|---|---|
-| `path:host-port-direct` | path | ready | 是否确认 host-port-direct（禁改 A，compat 非主）？ | `proceed:path:host-port-direct` / `proceed:path:microfrontend-coexist` / `defer` / `other` |
-| `subsystem:core-vue` | subsystem | pending | 路径确认后纳入 core-vue 适配 | `defer` / `other` |
-| `subsystem:router` | subsystem | pending | 路径确认后纳入 router 挂载 | `defer` / `other` |
-| `subsystem:ui` | subsystem | pending | 路径确认后纳入 UI 映射 | `defer` / `other` |
+| 决策项 | 类型 | 状态 | 来源 | 决定 | 依据 |
+|---|---|---|---|---|---|
+| `path:host-port-direct` | path | decided | 默认采用 | 把 A 的页面迁进 B | 用户给了源仓 A 和目标仓 B |
+| `setting:project` | setting | decided | 用户决定 | 源 `/repo/vue2-source`，目标 `/repo/vue3-host` | 用户说「把 vue2-source 这个页面迁到 vue3-host」 |
+| `setting:output-dir` | setting | decided | 默认采用 | `fixtures` | 用户没有指定输出目录 |
+| `setting:package-manager` | setting | decided | 默认采用 | pnpm | B 仓是 `pnpm-lock.yaml` |
+| `setting:browsers` | setting | decided | 默认采用 | 跟随 B，不含 IE11 | B 的 browserslist |
+| `setting:node` | setting | decided | 默认采用 | 沿用 B 的 Node 18 | §1 矩阵为 compatible，不需要升 Node |
+| `setting:target-versions` | setting | decided | 默认采用 | 跟随 B 已装版本 | B 的 lockfile |
+| `subsystem:core-vue` | subsystem | decided | 默认采用 | 纳入 | 在 B 里改写成 Vue 3 组件 |
+| `subsystem:router` | subsystem | decided | 默认采用 | 纳入；`router_major: 4` | 跟随 B 已装版本 |
+| `subsystem:store` | subsystem | decided | 默认采用 | 纳入；`store_target: vuex4` | 跟随 B 已装版本 |
+| `subsystem:ui` | subsystem | decided | 默认采用 | 纳入；映射到 B 的组件 | A 的 element-ui 不能在 B 里运行 |
+| `behavior:iframe-refresh` | behavior | needs_user | — | 建议 accept：切换菜单不再整页刷新 | 现在靠 iframe 重载清空筛选条件；迁进 B 后不再有这次重载 |
 
 ## 8. 验证矩阵
 

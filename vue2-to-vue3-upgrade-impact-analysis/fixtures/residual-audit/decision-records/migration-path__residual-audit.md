@@ -11,7 +11,6 @@
 | 已命名验证项 | 摘 compat 后 dev 与 build 各冒烟一次；弹层回写逐个断言 |
 | 回滚触发条件 + 恢复目标 | 摘 compat 后冒烟失败 → 恢复 alias 与 compatConfig |
 | 责任人 | 前端组 |
-| 推荐确认选项 | proceed:path:residual-audit / defer / other |
-| 确认队列状态 | decided |
-| 人工答复 | proceed:path:residual-audit |
-| 分叉人工答复 | — |
+| 决策状态 | decided |
+| 决策来源 | 用户决定 |
+| 用户原话 | 「已经是 Vue 3 了，帮我查一下上次迁移留下的问题」 |

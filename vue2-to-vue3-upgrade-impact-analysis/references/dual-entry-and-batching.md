@@ -5,10 +5,16 @@
 | `entry_kind` | Trigger | Output shape |
 |---|---|---|
 | `workspace` | One frontend root / workspace name | Full decision packet for that workspace |
-| `inventory` | Multi-repo list or parent with many packages | Candidate table only → human picks batch → then `workspace` packets |
 | `host-port` | Source Vue2 A + implementation target Vue3 B | Packet rooted on A inventory; §1 dual roots; path `host-port-direct`; implement-on-B only |
 
-## Candidate schema (inventory row)
+A list of repositories, or a parent folder with several frontends, is not an
+entry of its own. Show the candidate table in chat, ask which project to analyze
+(question 1 in `user-decision-catalog.md`), then run one of the two entries above
+for it. No report is written for the table.
+
+If exactly one Vue 2 workspace exists, take it and say so. Do not ask.
+
+## Candidate table (one row per workspace)
 
 | Field | Notes |
 |---|---|
@@ -22,7 +28,7 @@
 | `blocker_count` | Rough count of Vue2-only deps |
 | `suggested_batch` | Human-facing label |
 
-Skip already-Vue3 workspaces unless the caller asks for re-audit.
+Leave out workspaces that are already on Vue 3 unless the user asks for a re-audit.
 
 ## Topology: same git repo is not automatically in-place
 
@@ -30,35 +36,33 @@ Skip already-Vue3 workspaces unless the caller asks for re-audit.
 
 | Observed layout | Entry / path |
 |---|---|
-| One Vue2 SPA; this workspace **is** the app being upgraded | `workspace` + in-place (`compat-big-bang` / `direct-vue3`) |
-| Same git repo contains a Vue2 app **and** an already-Vue3 host (packages, apps, or iframe target) | `host-port` with two roots (`source_root` = Vue2 workspace, `implementation_target` = Vue3 host). Do **not** recommend `compat-big-bang` |
+| One Vue2 SPA; this workspace **is** the app being upgraded | `workspace` + `direct-vue3` |
+| Same git repo contains a Vue2 app **and** an already-Vue3 host it moves into (packages, apps, or iframe target) | `host-port` with two roots (`source_root` = Vue2 workspace, `implementation_target` = Vue3 host) |
 | Two git repos, iframe / 微前端收编 | `host-port` (same dual-root packet) |
-| Target workspace itself is **already on Vue 3** (`vue_major=3`), or manifests say Vue3 while a caller/report describes a Vue2 baseline | Stop, or explicit `entry_mode: residual-audit` — never a Vue2-baseline upgrade packet |
-| Many Vue2 workspaces, no host chosen | `inventory` first; human picks a batch |
+| Target workspace itself is **already on Vue 3** (`vue_major=3`), or manifests say Vue3 while a caller/report describes a Vue2 baseline | Stop and say so. `entry_mode: residual-audit` only when the user asks for it — never a Vue2-baseline upgrade packet |
+| Several Vue2 workspaces, none named | Candidate table, then ask which one |
 
-If inventory or the current repo tree shows a distinct Vue3 host workspace,
-switch `entry_kind` to `host-port` before Wave 1 path confirmation. An in-place
-preset with `topology_axis: host-port` is invalid.
+A Vue3 workspace elsewhere in the tree does not by itself make this a port: the
+request has to be about moving A into it. When the request reads both ways, that
+is question 1 (which project, and which target). An in-place path with
+`topology_axis: host-port` is invalid.
 
 ## Already-Vue3 / partially-upgraded target (residual-audit)
 
 Profile `vue_major=3` on the analysis target means there is no Vue2 baseline
-to upgrade. Do not force the standard template: either stop with
-`analysis_status=blocked`（非 Vue2 仓）, or — when the caller explicitly wants
-it — declare `entry_mode: residual-audit` in §1 and produce a residual list
-(leftover Vue2-only APIs, dead build configs, silent-break hits) plus a §8
-validation matrix, without recommending an upgrade path action. A `complete`
-packet over a `vue_major=3` inventory without `residual-audit` fails the
-validator.
+to upgrade. Say so in chat（已经是 Vue 3，没有可升级的内容）and stop; write no
+packet. Mention that a residual audit exists; do not start it.
 
-Partial upgrades (Vue3 manifest + widespread Vue2 source hits) constrain the
-**shape** and nothing else: if a packet gets written for such a target, its only
-legal shape is `residual-audit` — an upgrade packet over it is invalid no matter
-who asked. That is not authorization to write one. Writing still requires the
-caller to say `proceed:path:residual-audit` verbatim (Wave 1 menu in
-`next-action-choice-menus.md` §A); absent that token the run stops at
-`analysis_status=blocked`. Shape constraint and write gate are two different
-things, and neither implies the other.
+Run the residual audit only when the user asks for it in their own words, for
+example「查一下上次迁移留下的问题」. Then declare `entry_mode: residual-audit`,
+quote those words in the §7 path row, and produce a residual list (leftover
+Vue2-only APIs, dead build configs, silent-break hits) plus a §8 validation
+matrix, without recommending an upgrade path. A `complete` packet over a
+`vue_major=3` inventory without `residual-audit` fails the validator.
+
+A partial upgrade (Vue3 manifest + widespread Vue2 source hits) follows the same
+rule. The residual audit is the only packet shape that fits it, and that still
+does not authorize writing one unasked.
 
 ## Batch identity
 

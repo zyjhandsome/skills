@@ -37,8 +37,8 @@ PR 仍须另授权。Wave 4 的 Delivery verified 不够，不能单独宣布仓
 
 ### 0.1 Skill 职责边界
 
-- `vue2-to-vue3-upgrade-impact-analysis` 只负责路径三维、子系统风险、确认队列
-和决策包。Name, never run。不改应用代码，不写 OpenSpec 状态，报告里不得填写
+- `vue2-to-vue3-upgrade-impact-analysis` 只负责升级影响、子系统风险、决策清单
+和决策包，升级方式固定为直接升到 Vue 3。Name, never run。不改应用代码，不写 OpenSpec 状态，报告里不得填写
 其他 Skill 名称。
 - Delivery Family 负责 OpenSpec、规格与实施批准、技术计划、应用代码修改、
 Delivery G9、独立审查和交付状态。`delivery-execute-verify` 是唯一应用代码
@@ -84,73 +84,53 @@ workspace：停止原地升，改走 A→B 剧本。不要在本剧本里继续 
 | 报告「3. 推荐迁移路径」字面 `Composition API 全仓重写：另立项`                                     | 本 change 的 non-goal            |
 
 
-### 0.4 用户决策清单（要你拍板的都在这里；证据可能再追加几项）
+### 0.4 用户决策清单（要你拍板的都在这里）
 
-本节回答三件事：**哪些点必须由你决定、建议选什么、原样回复什么**。下表是按本剧本
-已给定的输入能**预先列全**的部分；分析 Skill 还会按它当场读到的证据追加提问，那几项
-列在本节末尾——被问到它们不是 Skill 违规，是证据触发了。
+本节回答三件事：**哪些点必须由你决定、建议选什么、怎么回复**。
 
-两套词汇按**谁来处理**划分，不按波次划分；两套都**不写进任何工件 schema**（它们只是
-聊天里的答复用词，`vue3-upgrade-report/v1`、`vue3-upgrade-summary/v1`、
-`delivery-handoff/v1` 一个字段都不新增）：
+两类问题，回答方式不同：
 
-- 分析 Skill 处理的：`confirm:<topic>[:<值>]`、`proceed:path:<id>`、
-  `proceed:subsystem:<id>`、`defer`、`other`。完整清单、建议项与不答的后果见该 Skill
-  的 `references/user-decision-catalog.md`。
-- 本剧本处理的：`approve:<gate>`（闸门放行）、`override:<项>:<值>`（改掉某个建议值）、
-  `resolve:` / `accept:` / `backflow:`（处置类）。
+- **Wave 1 的分析问题**由分析 Skill 提出，用平常的话回答即可，没有固定口令。它最多问三类，
+  多数仓一个都不问；其余全部取默认值，列在报告「7. 决策清单」。「按建议来」只对那条消息里
+  列出的问题有效。
+- **本剧本的闸门**用 token 回答：`approve:<gate>`（放行）、`override:<项>:<值>`（改掉某个
+  建议值）、`prereq:` / `resolve:` / `accept:` / `backflow:`（处置类）。这些 token 只是聊天里的
+  答复用词，**不写进任何工件 schema**（`vue3-upgrade-report/v1`、`vue3-upgrade-summary/v1`、
+  `delivery-handoff/v1` 一个字段都不新增）。
 
-Wave 1 会话里**两套同时在场**，各管各的：`override:change-id:` 与
-`override:target_vue_version:` 由粘贴块处理（分析 Skill 不认这两个词），路径、子系统
-和各项 `confirm:` 由 Skill 处理。下表第 2、10 行属前者，其余 Wave 1 行属后者。
-
-通用规则：Agent 每次提问都必须**先给建议项与理由，再列可原样复制的选项，最后说明
-选别的会怎样**。你回「继续 / 都行 / 你看着办 / 按你的建议来」一律无效，Agent 必须重出菜单——这条
-是故意的：这些决策的代价都落在几周后，含糊放行等于把代价推给那时的你。
+每次提问，Agent 都必须**先给建议项与理由，再说明选别的会怎样**。闸门问题还要列出可原样复制的
+token：你回「继续 / 都行 / 你看着办」对闸门无效，Agent 必须重出菜单。这条是故意的：闸门决策的
+代价都落在几周后，含糊放行等于把代价推给那时的你。
 
 #### 全流程决策表
 
-这里的 Wave 是**本剧本会话波**，不是分析 Skill 内部的提问批次；条件未触发的行不提问、
-不要求 token，也不阻止进入下一波。
+条件未触发的行不提问，也不阻止进入下一波。
 
-| # | Wave（剧本会话波） | 决策 | 建议项 | 你原样回复 | 选别的会怎样 |
+| # | Wave | 决策 | 建议项 | 你怎么回复 | 选别的会怎样 |
 |---|---|---|---|---|---|
 | 1 | 1 | 输出目录 | 已由本剧本钉死为 `OUTPUT_DIR` | —（不该被问；被问了说明剧本没贴全） | — |
-| 2 | 1 | 目标 Vue 精确版本 | 沿用通用头默认钉 `3.5.39` | 要换才写 `override:target_vue_version:<精确补丁>`；不写即沿用默认钉 | registry 有更新补丁时 Agent 只提示，不得自行改钉——静默漂移会让各波装到不同补丁上 |
-| 3 | 1 | 浏览器基线 | 无 browserslist 时取 `modern` | `confirm:browser-floor:modern` | `confirm:browser-floor:legacy-plugin` 会把 `@vitejs/plugin-legacy` 拉进 `build` 子系统并可能否掉 direct 路径 |
-| 4 | 1 | Node **精确版本**；仅 `node_compatibility_status=upgrade-required` 触发 | 按 `evidence_as_of` 从官方周期重算：取目标区间内维护期最长的 Active LTS，再解析该线当前精确补丁 | `confirm:node-target:<本次菜单给出的精确版本>` | `target_node_requirement` 是区间，声明面却各只能填一个值；`compatible+same-node` 不改声明面，因此不问此项 |
-| 5 | 1 | Node 过渡策略；仅 `node_compatibility_status=upgrade-required` 触发 | `upgrade-before-vue`（先证明旧仓能在目标 Node 跑绿，再动 Vue） | `confirm:node-strategy:upgrade-before-vue` | `temporary-dual-node` 必须同时给两条 lane 的 owner、切换与删除条件，否则永远删不掉；`compatible+same-node` 不问此项 |
-| 6 | 1 | 迁移路径 | `compat-big-bang`（compat 兜住 `.sync`／filters／已移除实例 API 这一族静默失效） | `proceed:path:compat-big-bang` | `direct-vue3` 要求报告写出 `default_path_deviation`，并由命名验证接手 compat 本可兜底的部分 |
-| 7 | 1 | 子系统是否纳入；只问 §7 实际 `ready` 的 High/blocker/`required_for_path=yes` 行，以及调用方主动扩入的 medium/low 行 | 对本包实际 `ready` 行逐个 `proceed`；未进队的 store/test 等不问 | `proceed:subsystem:<本包实际 ready id 列表>`（先逐条看过风险与配方） | mandatory 行 `defer` 会让 gate 保持 `frozen`；未进队的 medium/low 行不产生 token，也不构成缺口 |
-| 8 | 1 | **已进队且触发分叉**的子系统内部取舍（与上一项同时问，各有各的 token） | 按实际 owner：router→v4；queued store→Vuex 4；UI replace→`after-runtime`；命中 vue-i18n→legacy；§2 unknown 包逐包定 action；queued test→保留 runner | 只回复本包实际触发的 `confirm:router-major:4` / `confirm:store-target:vuex4` / `confirm:ui-staging:after-runtime` / `confirm:i18n-mode:legacy` / `confirm:blocker:<pkg>:replace` / `confirm:test-runner:keep` | 只回 `proceed:subsystem:<id>` 不构成对分叉的答复；marker、DR 的 `分叉人工答复` 与用户 token 必须一致。条件未触发的 store/test/Node 不得补问，更不得由安装命令替答 |
-| 9 | 1 | 仓已是 Vue3 | `defer`（没有 Vue2 基线可升） | `defer` | `proceed:path:residual-audit` 只出残留清理包，且**不接** Wave 2，清理另立项 |
-| 10 | 1 | 已有同名 change 目录冲突 | `stop`，先人工确认那条线是否废弃 | `stop` | `override:change-id:<已存在的 id>` 恢复旧线；`override:change-id:new` 会分叉出第二条线，同一 workspace 不允许 |
-| 11 | 2 | 规格范围批准（含视觉/控制台/行为契约的全部子项） | `approve:spec`（采纳 Agent 列出的全部建议值） | `approve:spec`；要改哪项就先写若干行 `override:<项>:<值>`，最后一行再 `approve:spec` | 见下方「Wave 2 到底在批什么」——这些值定义验收判据本身，留到执行期等于让 Wave 4 自己定标准 |
-| 12 | 3 | 实现闸门 go（含回滚演练所需的临时 worktree / git 授权） | `approve:plan` | `approve:plan` | 不授权 worktree 时回滚演练降级为临时目录 clone，两者都不行则记 non-blocking residual（要有 owner） |
-| 13 | 3 | 人工前置（后端/Mock、测试账号与权限、验证码、稳定数据） | 逐项确认可用 | `prereq:<项>:ready` 或 `prereq:<项>:missing` | 缺口不报，Wave 5 才炸，那时基线窗口早已关闭 |
-| 14 | 3 | 旧 app 起不来、拿不到基线 | `override:baseline:preprod`（用预生产/生产捕获） | `override:baseline:preprod` | `override:baseline:none` 会把「无基线」记成 blocking residual 并回 Wave 2 重议视觉契约 |
-| 15 | 4 | 首次 mutation 前工作区不干净 | `resolve:workdir:stash` | `resolve:workdir:stash` | `resolve:workdir:commit` 会把你的在途改动写进历史；`resolve:workdir:include` 把它们纳入本次范围，基线 revision 随之改变 |
-| 16 | 5 | 控制台仍有 error，且被判定为非回归 | 不批准——先查清楚它为什么在 | 逐条 `accept:console-error:<route>:<消息类>`；不批准就什么都不回 | error 记 `accepted-residual` **只能**由你显式批准并留下批准语句，Agent 不得自行接受运行时 error |
-| 17 | 5 | 已批准的交互/场景**没能实际执行**（人工前置没兑现，如测试账号、后端数据） | 不接受——补齐前置再跑；只有已达到 entry/component-shell 且 Wave 2 允许数据层降级时才可接受 populated-data 缺口 | 逐条 `accept:coverage-gap:<项>` | token 不得豁免 entry-reachable 最低线；未真实挂载迁移组件仍须回流，不能声称仓内 verified |
-| 18 | 5 | 本波 fail 回哪一波 | 按缺陷性质，见「7. 失败回流」 | `backflow:wave2` / `backflow:wave3` / `backflow:wave4` | 回错波次会让你在没有规格授权的情况下改代码 |
-| 19 | verified 之后 | 新冒出来的问题怎么走 | 非阻断项追加到回顾工件 | `append:retrospective` 或 `open:new-change` | 不得回改已 verified 的 change，也不得无规格批准直接改代码 |
+| 2 | 1 | 目标 Vue 精确版本 | 沿用通用头默认钉 `3.5.39` | 要换就写出精确补丁号；不写即沿用默认钉 | registry 有更新补丁时 Agent 只提示，不得自行改钉——静默漂移会让各波装到不同补丁上 |
+| 3 | 1 | 某个依赖包怎么处理；仅查过之后仍没有可靠 Vue 3 替代、且源码在用时问 | Agent 逐包给 `replace` / `fork` / `remove` 之一 | 平常的话 | 不定则 gate 保持 `frozen`，不能进 Wave 2 |
+| 4 | 1 | 能不能接受某个行为变化；仅某个具体行为确定保不住时问 | 逐条写清升级前后 | 平常的话 | 不接受就要换方案，Agent 须重算影响 |
+| 5 | 1 | 仓已是 Vue3 | 停止（没有可升级的内容） | —；要查上次迁移的残留就直接说 | 残留审计包**不接** Wave 2，清理另立项 |
+| 6 | 1 | 已有同名 change 目录冲突 | `stop`，先人工确认那条线是否废弃 | `stop` | `override:change-id:<已存在的 id>` 恢复旧线；`override:change-id:new` 会分叉出第二条线，同一 workspace 不允许 |
+| 7 | 2 | 规格范围批准（含视觉/控制台/行为契约的全部子项） | `approve:spec`（采纳 Agent 列出的全部建议值） | `approve:spec`；要改哪项就先写若干行 `override:<项>:<值>`，最后一行再 `approve:spec` | 见下方「Wave 2 到底在批什么」——这些值定义验收判据本身，留到执行期等于让 Wave 4 自己定标准 |
+| 8 | 3 | 实现闸门 go（含回滚演练所需的临时 worktree / git 授权） | `approve:plan` | `approve:plan` | 不授权 worktree 时回滚演练降级为临时目录 clone，两者都不行则记 non-blocking residual（要有 owner） |
+| 9 | 3 | 人工前置（后端/Mock、测试账号与权限、验证码、稳定数据） | 逐项确认可用 | `prereq:<项>:ready` 或 `prereq:<项>:missing` | 缺口不报，Wave 5 才炸，那时基线窗口早已关闭 |
+| 10 | 3 | 旧 app 起不来、拿不到基线 | `override:baseline:preprod`（用预生产/生产捕获） | `override:baseline:preprod` | `override:baseline:none` 会把「无基线」记成 blocking residual 并回 Wave 2 重议视觉契约 |
+| 11 | 4 | 首次 mutation 前工作区不干净 | `resolve:workdir:stash` | `resolve:workdir:stash` | `resolve:workdir:commit` 会把你的在途改动写进历史；`resolve:workdir:include` 把它们纳入本次范围，基线 revision 随之改变 |
+| 12 | 5 | 控制台仍有 error，且被判定为非回归 | 不批准——先查清楚它为什么在 | 逐条 `accept:console-error:<route>:<消息类>`；不批准就什么都不回 | error 记 `accepted-residual` **只能**由你显式批准并留下批准语句，Agent 不得自行接受运行时 error |
+| 13 | 5 | 已批准的交互/场景**没能实际执行**（人工前置没兑现，如测试账号、后端数据） | 不接受——补齐前置再跑；只有已达到 entry/component-shell 且 Wave 2 允许数据层降级时才可接受 populated-data 缺口 | 逐条 `accept:coverage-gap:<项>` | token 不得豁免 entry-reachable 最低线；未真实挂载迁移组件仍须回流，不能声称仓内 verified |
+| 14 | 5 | 本波 fail 回哪一波 | 按缺陷性质，见「7. 失败回流」 | `backflow:wave2` / `backflow:wave3` / `backflow:wave4` | 回错波次会让你在没有规格授权的情况下改代码 |
+| 15 | verified 之后 | 新冒出来的问题怎么走 | 非阻断项追加到回顾工件 | `append:retrospective` 或 `open:new-change` | 不得回改已 verified 的 change，也不得无规格批准直接改代码 |
 
-第 8 项是最容易被漏掉的一类：`build` 的分叉（Vite vs cli5-webpack5）**不在**其中，
-它是路径三轴之一，由第 6 项的 path preset 决定；要非默认组合只能在第 6 项回 `other`。
+#### Wave 1 直接采用、不会问你的
 
-#### 表里没有、但可能按证据追加问你的
-
-本剧本只预先给定了输出目录、批次范围和 Vue 目标版本。下面这些在多数仓不触发，一旦
-触发 Skill 必须问；建议项与回复写法同样在 `user-decision-catalog.md` 里：
-
-| 触发条件 | 问你什么 | 建议 |
-|---|---|---|
-| 有 ≥2 个 lockfile，或 lock 与 `packageManager` 不一致 | 包管理器 / lock 归属 | 取 `packageManager` 声明的那个 |
-| registry 与官方迁移文档双双连不上 | 离线出包还是先补网络 | `defer`——离线时版本与破坏面都只能靠推断，不值得据此定路径 |
-| `ui` 就绪度 `replace`（整体换 UI 库） | 是否放宽行为 parity | 由你明确：换库时「严格 parity」是一句兑现不了的承诺，不答则 `ui` 行不得 `decided` |
-| 某包 `dist-tags.latest` 已越过迁移文档区间（vite、plugin-vue 等） | 该包钉哪个精确版本 | 钉迁移文档覆盖的那个 major 的精确版本 |
-
-被问到这四项是正常的。反过来，被问**输出目录或批次范围**才说明粘贴块没贴全。
+迁移路径（固定 `direct-vue3`）、浏览器范围（现代浏览器）、Node 版本与过渡方式、包管理器、纳入哪些子系统、构建工具、
+Vue Router 4、Vuex 4、vue-i18n 的 legacy 写法、现有测试工具、UI 库与 Vue 3 同一次切换。它们都列在
+报告「7. 决策清单」里，来源写 `默认采用`。Node 要升级时，精确版本按 `evidence_as_of` 当天的官方
+周期算：目标区间内维护期最长的 Active LTS，取该线当前补丁。Wave 1 结束前想改哪个直接说；进了 Wave 2 再改，要先回
+Wave 1 更新分析包。完整清单与理由见分析 Skill 的 `references/user-decision-catalog.md`。
 
 #### Wave 2 到底在批什么
 
@@ -185,7 +165,7 @@ Wave 1 会话里**两套同时在场**，各管各的：`override:change-id:` �
    Wave 1：「每波必贴」+ Wave 1 块；
    Wave 2–5：「每波必贴」+「Wave 2–5 追加」+ 当前 Wave 块。
 3. 当前 Wave 完成并停止后，由用户显式启动下一 Wave；无论是否换会话，都从磁盘工件恢复。
-4. 用户只回答「0.4 用户决策清单」里的 token。不要手工搬运 JSON 或 digest。
+4. 用户只回答「0.4 用户决策清单」里的问题。不要手工搬运 JSON 或 digest。
 
 ### 1.2 会话通用头——按 Wave 粘贴；仅覆盖项可省略
 
@@ -263,11 +243,11 @@ CONFIG 已记录旧分析路径时沿用，不要并行维护 workspace 根
 自动恢复以随后 Wave 块「应已存在」行为准。已完成 Wave 的工件缺失/损坏/stale
 则停止并指出重跑 Wave，不要求用户手工提供内容。
 
-凡需要用户决定的点：先给建议项与理由，再列可原样复制的 token，最后说明选别的
-会怎样。「继续 / 都行 / 你看着办」不构成答复，重出菜单。不得代用户决定，也不得把
-两个决策并成一个 token。Wave 1 的 token 清单以分析 Skill 自己的 references 为准；
-Wave 2–5 只用本波粘贴块里点名的那些（approve: / override: / prereq: / resolve: /
-accept: / backflow:），不要发明新词。
+凡需要用户决定的点：先给建议项与理由，再说明选别的会怎样；不得代用户决定。
+Wave 1 的分析问题按分析 Skill 自己的规则问，用户用平常的话回答即可，不要求口令。
+Wave 2–5 的闸门问题须列出可原样复制的 token，只用本波粘贴块里点名的那些
+（approve: / override: / prereq: / resolve: / accept: / backflow:），不要发明新词；
+「继续 / 都行 / 你看着办」对闸门不构成答复，重出菜单，也不得把两个决策并成一个 token。
 
 失败回流最小字段（alignment_backflow）：
 discovery / evidence / affected_scope / invalidated_artifacts /
@@ -288,16 +268,14 @@ decision_needed / recommended_resolution / resume_point
 Node 必须拆成两面：当前项目实际/声明的 Node 契约，以及所选目标工具链精确
 版本的 engines.node 交集。不得写死“Vue3 最低 Node X”，也不得只看本机
 node -v；同时覆盖本地 pin、engines、CI、Docker/devcontainer、部署构建环境。
-vue 的 resolved version 必须等于 TARGET_VUE_VERSION；路径涉及
-@vue/compat / @vue/compiler-sfc / @vue/server-renderer 时，这些包的
-resolved version 必须完全一致。manifest 是否保留范围符号遵循已批准规格，
+vue 的 resolved version 必须等于 TARGET_VUE_VERSION；用到
+@vue/compiler-sfc / @vue/server-renderer 时，这些包的
+resolved version 必须完全一致。lock 里不得出现 @vue/compat。manifest 是否保留范围符号遵循已批准规格，
 但 lock 不得漂到其他 Vue 版本。
 漂移的判据是适用包 resolved version 不等值或出现其他 Vue major，**不是** lock
 digest 变没变——同批替换框架与构建链时 digest 必然变。「digest 未变」只用于判断
 是否需要重装，不得反过来当漂移证据。G9 与控制台采集脚本自身的工具链依赖（无头
 浏览器驱动等）不计入应用 lock 判定，也不得为采集写进应用 dependencies。
-@vue/compat 的 peer 是精确版本而非范围，补丁号对不上会在安装期直接失败或告警，
-按硬约束对待，不要只靠事后核对 resolved version。
 
 「裸装解析到哪个 major」与「该读哪份迁移文档」是两件事，不得互相替代。
 
@@ -344,8 +322,7 @@ Delivery 固定三行报告停止，不降级。
 
 ## 2. Wave 1：vue2 分析（只出决策包）
 
-本波 token 速查：`override:target_vue_version:<精确补丁>`；其余只用分析 Skill
-目录中的 `confirm:*`、`proceed:path:*`、`proceed:subsystem:*`、`defer`、`other`。
+本波没有口令。分析 Skill 最多问三类问题，用平常的话回答；多数仓一个都不问。
 
 启动本 Wave（全新会话，或上波停止后经用户重新授权的同一会话）时粘贴「每波必贴」，再粘贴：
 
@@ -356,20 +333,18 @@ Delivery 固定三行报告停止，不降级。
 
 应已存在：无。不要求 OpenSpec / Memory。
 
-本波要把该 Skill 的**全部提问批次跑完**，不是只问路径。它内部按 Wave 0（设置确认）
-→ Wave 1（迁移路径）→ Wave 2+（子系统纳入及其内部分叉）分批提问；那套编号是**提问
-批次**，与本剧本 Wave 1–5 的**会话阶段**不是同一套东西，本剧本 Wave 1 覆盖它的全部
-批次。路径答完必须紧接着开子系统批次，直到确认队列里没有 ready/pending 且 gate 得出
-结论，才允许结束本波。不得以「子系统是 Wave 2 的事」为由留到下一个会话——本剧本
-Wave 2 是 Frame 规格批准，它既不提问也无法记录分析包的决策，留过去只会被打回本波。
+本波要把该 Skill 跑到 gate 得出结论为止。升级方式固定为直接升到 Vue 3，不引入
+@vue/compat，也不问用户选路径。它最多问三类问题：哪个项目、没有替代的依赖包、
+保不住的行为；其余取默认值，列在报告「7. 决策清单」。有问题就在本会话一次问完，收到答案
+后更新报告并重跑校验，再结束本波。不得把未答的问题留到下一个会话：本剧本 Wave 2 是
+Frame 规格批准，它既不提问也无法记录分析包的决策，留过去只会被打回本波。
 
-所有**已触发**的 Wave 0 设置确认（浏览器基线、升级所需的 Node 精确版本与过渡策略、
-非 vue 包的版本钉等）合并成**一条**消息问完，不要一个探针打断一次。Node 的两面——
-当前项目契约与目标工具链 engines.node 交集——必须在本波算清并记入报告；只有结果为
-`upgrade-required` 才问 Node target/strategy，`compatible+same-node` 不产生这两个 token。
+Node 的两面——当前项目契约与目标工具链 engines.node 交集——必须在本波算清并记入报告。
+结果为 `upgrade-required` 时按默认规则选定 selected_node_version（以 evidence_as_of 当天的
+官方周期为准）与过渡方式，不提问。
 
 入口：单 workspace；project-root = workspace。--output-dir OUTPUT_DIR
-（CHANGE_DIR/evidence/vue2-to-vue3-upgrade）。禁止再问 confirm:output-dir。
+（CHANGE_DIR/evidence/vue2-to-vue3-upgrade）。目录已给定，不要再问。
 本波只创建 ANALYSIS_ROOT 与 CONFIG（及必要父目录）；不要写到 workspace 根
 .vue2-to-vue3-upgrade-analysis。
 pages 空 → batch_scope=full-stack。
@@ -381,7 +356,7 @@ pages 有值 → batch_scope=page-closure（页面+闭包+共享 runtime/build�
 校验失败或该版本不可用时停下询问用户，不得自行改钉其他版本（包括 3.5.x 线的
 其他补丁）。registry 显示 3.5.x 线已有更新补丁时，把「默认钉 vs 线上最新」作为
 一行提示回显给用户，由用户决定是否覆盖；未覆盖就继续用默认钉，不得自行更换。
-覆盖写法固定为 override:target_vue_version:<精确补丁号>；不接受「用最新的」这类
+用户写出精确补丁号才算覆盖；不接受「用最新的」这类
 表述——它没有指向一个确定版本，各波会装到不同补丁上。
 「2. 仓画像与依赖就绪度」与「3. 推荐迁移路径」必须写出该精确补丁号。
 CONFIG 一旦记录，后续各 Wave 一律沿用，不得因为上游发了新补丁而漂移。
@@ -394,17 +369,19 @@ host-port-direct、另一 Vue3 宿主、iframe 收编、topology_axis=host-port�
 画像 vue_major=3（workspace 已是/部分是 Vue3）：同样停止本剧本主线。用户显式要求时
 才按 Skill 契约出 residual-audit 包；它不接 Wave 2，清理另行立项。
 
-其余报告形状、证据要求与确认 token 一律以该 Skill 的 references 与校验器为准，
-本块不复述——包括版本解析纪律、子系统与 peer 登记、三轴与 default_path_deviation、
-运行面拆分、ui 行为契约、console-baseline、recipe_constraints、报告章节锚点，
-以及全部 confirm/proceed 提问形状。
-输出目录与批次范围本剧本已给定（OUTPUT_DIR、pages），属已答复项，不得再问。
+其余报告形状、证据要求与默认值一律以该 Skill 的 references 与校验器为准，
+本块不复述——包括版本解析纪律、子系统与 peer 登记、三轴、运行面拆分、ui 行为契约、
+console-baseline、recipe_constraints、报告章节锚点。
+输出目录与批次范围本剧本已给定（OUTPUT_DIR、pages），不得再问。
 报告与 summary 不得填写其他 Skill 名称。
 
 本波结束前写入 CONFIG（workspace、pages、target_vue_version、派生路径，
 不含批准），并向用户回显 CHANGE_ID。CHANGE_DIR 在 Wave 2 之前只是证据目录
 （没有 proposal.md 属预期，由 Wave 2 接管补齐 OpenSpec 槽位）；若用户决定
 放弃升级，应删除整个 CHANGE_DIR，避免半截目录阻塞后续变更的路径重叠检查。
+
+结束时向用户列出本次采用的主要默认值（Node 版本、构建工具、router / store / i18n /
+测试工具的取值、UI 库），并说明现在改最便宜：进了 Wave 2 再改要回本波。
 
 gate=ready 且仍是原地升：说明下一步 Wave 2，然后停止。
 gate=frozen：说明缺口，不要进入 Wave 2，然后停止。
@@ -424,13 +401,11 @@ gate=frozen：说明缺口，不要进入 Wave 2，然后停止。
 
 应已存在：定稿决策包（analysis_status=complete，batch_implementation_gate=ready）。
 缺失或 gate=frozen：停止，回 Wave 1。OpenSpec + Memory 本波起为硬前提。
-本波**不替分析包补问决策**：迁移路径、实际进队的子系统纳入，以及**已触发**的内部
-分叉（router major、queued store 目标、命中的 i18n mode、queued test runner、逐包
-blocker action）、`upgrade-required` 时的 Node 目标版本与过渡策略，全部属 Wave 1，本波
-既不提问也无法记录（它们是分析报告「7. 确认队列」的行与「1. 基线与假设」的字段，
-不是 Frame 的规格项）。
-发现这些仍未决：直接停止并说明回 Wave 1 补完，不要在本波开菜单问用户——问了也存不下，
-只会让用户答两遍。
+本波**不替分析包补问决策**：分析报告「7. 决策清单」和「1. 基线与假设」里的内容
+（纳入哪些子系统、router / store / i18n / 测试工具的取值、逐包处理方式、Node 目标版本
+与过渡方式）全部属 Wave 1，不是 Frame 的规格项，本波既不提问也无法记录。
+发现还有 needs_user 行，或用户要改其中某个默认值：停止并说明回 Wave 1 更新分析包，
+不要在本波开菜单问用户——问了也存不下，只会让用户答两遍。
 硬前提：workspace 的 OpenSpec 已初始化；Codebase Memory 对 workspace 可查询。
 索引缺失时先 index_repository。openspec: cli-only 时按 Frame Skill 固定三行报告
 并询问 initialize_repo，不得发明平行 Markdown 状态。
@@ -450,7 +425,7 @@ sha256，并记录降级原因。任一漂移（例如仓库已被改成 Vue3 �
 batch_implementation_gate=ready 不是实施授权，也不是规格批准。
 「1. 基线与假设」Node 未知/冲突，或 build 的 Node 未 decided：停止，回 Wave 1。
 「3. 推荐迁移路径」目标 Vue ≠ TARGET_VUE_VERSION：停止，回 Wave 1，不得在 Frame 改版本。
-summary.recommended_path 为 host-port-direct，或 topology 不是 single-cutover：
+summary.recommended_path 不是 direct-vue3，或 topology 不是 single-cutover：
 停止本剧本，不要开规格闸门，不要加载其他剧本或 migrate Skill。
 向用户说明拓扑不是单仓原地升。
 
@@ -460,10 +435,10 @@ summary.recommended_path 为 host-port-direct，或 topology 不是 single-cutov
 将分析报告与 summary 记为 external_artifacts（path+digest）。
 
 范围：pages 空 = 全 workspace；pages 有值 = 这些页面+闭包+共享 runtime/build，其余 non-goals。
-规格钉死 TARGET_VUE_VERSION，适用的 vue / @vue/compat / compiler-sfc / server-renderer
+规格钉死 TARGET_VUE_VERSION，适用的 vue / compiler-sfc / server-renderer
 resolved 必须一致；禁止 latest。
 non-goals 必须含：Composition API 全仓重写；Vue 3.6 / Vapor mode；生产发布/切流；
-compat 若选用须写移除日期或退出条件。
+引入 @vue/compat 过渡层。
 
 quality_profiles.visual：分析 visual_acceptance_required=yes 或代码/配置出现
 UI-kit、Tailwind/reset、表格混用、scoped-style 风险时为 required；否则按证据写明不需要。
@@ -559,6 +534,10 @@ summary 有 ui_behavior_contract 时，另读报告「5.」的 ui_behavior_contr
 把分析里的命名配方写成纵向任务（精确文件/符号或 glob、实施期命令、失败时证明什么、回滚要点）。
 任务顺序按 summary.recipe_constraints 的 after 拓扑排列，不自行改序；atomic=yes 的配方
 不得拆成多个可分别落地的任务，atomic=no 才允许按目录/模块分批并逐批 review diff。
+直接升级有一段**不可运行窗口**：从换成 Vue 3 到最后一个 required_for_path=yes 的配方
+落地，应用起不来。计划必须把这段写成一个整体切换：窗口内每条任务只用当场能判的验证
+（SFC 解析、lint、类型检查、静态搜索清零），启动、交互和 G9 验证排在窗口关闭之后；
+不得要求窗口内的单条任务跑绿 build，也不得把窗口中途的状态当成可交付或可回滚的停点。
 pages 有值时，任务不得把未点名且未进入闭包的页面扩进范围。
 本波不跑配方（gogocode / vue-upgrade-tool / webpack-to-vite / npm install）。
 依赖任务必须使用 TARGET_VUE_VERSION，校验适用包 resolved version 相等，拒绝 lock 漂移。
@@ -698,8 +677,11 @@ lock digest 未变化不重复安装。
 计划含临时同域代理、测试部署或 hosts 映射时，只能按 approve:plan 已授权的精确作用域
 执行，记录原值、启停/还原步骤与实际 capture_conditions；未授权不得临场修改系统环境。
 
+计划标出的不可运行窗口内，单条任务只跑它自己列的静态验证；应用起不来是预期状态，
+不算失败，也不得为了让它中途能跑而引入 @vue/compat。窗口关闭后再跑启动与交互验证。
+
 依赖变更使用 TARGET_VUE_VERSION。安装后查询 resolved versions：vue 必须等于
-TARGET_VUE_VERSION；适用的 @vue/compat、@vue/compiler-sfc、@vue/server-renderer 必须与之完全一致。
+TARGET_VUE_VERSION；适用的 @vue/compiler-sfc、@vue/server-renderer 必须与之完全一致。
 不一致则停止并按 alignment_backflow 回 Wave 3。
 
 visual=required：升级后写 delivery-visual-evidence/v1 到 G9_ROOT 并校验。
@@ -784,7 +766,7 @@ node 不满足已批准 target range 时停止，production 环境噪声按固�
 - 已批准 spec 的 Requirement/Scenario
 - 任务列出的验证命令
 vue resolved version 必须仍等于 TARGET_VUE_VERSION；适用的
-@vue/compat / @vue/compiler-sfc / @vue/server-renderer 必须与之完全一致。
+@vue/compiler-sfc / @vue/server-renderer 必须与之完全一致。
 
 功能冒烟（pages 空=全仓代表入口/路由；pages 有值=这些页面+闭包）：
 已批准验收场景、登录后主路径、路由切换、列表/表单/弹层等规格点名交互。
@@ -796,7 +778,7 @@ populated-data。存在 dev 运行面时，dev 与 build 每条运行面至少�
 entry-reachable，不能用 accept:coverage-gap 豁免，也不能声称仓内 verified。
 同时记录控制台全量输出：error 与升级相关 warning 不得无处置。**「升级相关」按
 发出方判定，不按记得住的消息清单判定**——四类发出方全部在内：Vue 框架自身
-（compat、filters、已移除实例 API、指令用在非元素根组件上等）、目标 UI 库自身的
+（filters、已移除实例 API、指令用在非元素根组件上等）、目标 UI 库自身的
 弃用告警（迁移后落在目标大版本已弃用的 API 上，按 mount 刷量）、构建/样式工具链
 自身的弃用告警（样式编译器 `@import` 等，按编译刷量）、以及**基线里没有的任何
 消息**（不论发出方，先按 regression 处置）。按消息类去重计数，不抽样：一条按 mount
@@ -906,7 +888,8 @@ backflow:wave3；必须降低最低可达层或验收范围 → backflow:wave2�
 | workspace 实为已（部分）升级完成的 Vue3 仓            | 停止主线；residual-audit 或结束     |
 | 目标、验收、行为 parity、视觉是否 required、pages 范围错误 | Wave 2 规格批准                    |
 | 视觉契约缺项或需放宽（assessment_mode、diff_policy、结构 parity 白名单、capture_conditions、可达性三层/场景最低层） | Wave 2 规格批准 |
-| 分析缺 `ui_behavior_contract` / `ui_cutover_staging` / `default_path_deviation` | Wave 1 |
+| 分析缺 `ui_behavior_contract` / `ui_cutover_staging`，或决策清单还有 `needs_user` 行 | Wave 1 |
+| 要改分析包里的某个默认值（router / store / Node / 构建工具等） | Wave 1 |
 | 行为断言未进已批准 spec，或被当作 G9 的一部分顺带豁免 | Wave 2 规格批准 |
 | 控制台基线缺失、条件不可复现，或首次 mutation 后才发现未采 | Wave 2 规格批准（重议控制台基线契约，不得在升级后 revision 补采） |
 | 任务另起第二套控制台采集器或另一种口径 | Wave 3 Plan |

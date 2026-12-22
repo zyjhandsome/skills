@@ -1,13 +1,18 @@
 # Decision record schema
 
-Files live beside the report under `decision-records/`.
+A record holds the evidence and rollback for a decision that can break the
+cutover. Everything else is one line in §7 and needs no file.
 
-## Naming
+## Which units get one
 
 | Unit | Filename |
 |---|---|
-| Migration path | `migration-path__<path-id>.md` |
-| Subsystem | `subsystem__<subsystem-id>.md` |
+| The migration path | `migration-path__<path-id>.md` |
+| Each subsystem that is `high` / `blocker` or `required_for_path=yes` | `subsystem__<subsystem-id>.md` |
+
+Settings, packages, behaviors and optional subsystems do not get a record.
+`analysis_status=complete` requires all of the files above, under
+`decision-records/` beside the report.
 
 ## Required fields
 
@@ -15,25 +20,16 @@ Files live beside the report under `decision-records/`.
 |---|---|
 | 单元键 | `path:<id>` or `subsystem:<id>` |
 | 类型 | `path` / `subsystem` |
-| 当前结论 | recommended path or subsystem action summary |
+| 当前结论 | what will change. A fork value written here must equal the one in §7 |
 | 风险 | `blocker` / `high` / `medium` / `low` / `n/a` |
-| 命名配方 | recipe ids or `—`；never executed |
-| 兼容性证据（URL） | 须含至少一处 `http://` 或 `https://` URL（优先 official-docs-index） |
-| 已命名验证项 | 实施期命令 + 失败证明什么（本阶段不执行）；有命名配方时禁止空白 |
+| 命名配方 | recipe ids or `—`; never executed |
+| 兼容性证据（URL） | at least one `http(s)` URL, preferably from `official-docs-index.md` |
+| 已命名验证项 | implementation-stage check and what a failure proves |
 | 回滚触发条件 + 恢复目标 | |
-| 责任人 | |
-| 推荐确认选项 | `proceed:path:…` / `proceed:subsystem:…` / `defer` / `other` |
-| 确认队列状态 | `ready` / `pending` / `blocked` / `decided` / `deferred` |
-| 人工答复 | filled after human answers |
-| 分叉人工答复 | exact `confirm:` token(s), or `—` when this unit has no open fork |
+| 责任人 | a name, or `待指定`. Do not ask for it |
+| 决策状态 | same as the §7 row |
+| 决策来源 | same as the §7 row: `默认采用` / `用户决定` / `—` |
+| 用户原话 | the words quoted in §7 for `用户决定`; otherwise `—` |
 
-`analysis_status=complete` requires one decision-record for every unit that
-appears in §7, including optional medium subsystems the caller explicitly put
-into the queue. High/blocker and `required_for_path=yes` rows must appear in §7;
-medium/low rows are not forced into it.
-
-`人工答复` must quote the human's verbatim token (`proceed:…` / `defer` /
-`other`). It proves only the scope/queue decision. `分叉人工答复` separately
-quotes every verbatim `confirm:` token that selected an internal branch. The
-validator requires those tokens to equal the values recorded in §3/§4; use `—`
-when no fork was triggered. Do not invent either field from「继续/全部放行/按建议来」.
+The validator compares the last three fields with §7. A default recorded as a user
+decision, or a quote that §7 does not contain, is an error.

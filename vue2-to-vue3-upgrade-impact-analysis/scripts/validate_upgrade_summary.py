@@ -25,8 +25,20 @@ ENUMS = {
 RECIPE_ID = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
 ENTRY_MODES = {"upgrade", "residual-audit"}
 RESIDUAL_AUDIT_PATH_ID = "residual-audit"
+# The entry decides the path: in place is `direct-vue3`, A→B is `host-port-direct`.
+# `residual-audit` is not an upgrade path; it inspects an already-Vue3 workspace.
+# validate_report.py reuses these constants, so the two validators cannot drift.
+PATH_IDS = {"direct-vue3", "host-port-direct", RESIDUAL_AUDIT_PATH_ID}
+AXIS_VALUES = {
+    "runtime": {"direct-vue3"},
+    "build": {"vite", "cli5-webpack5", "existing-vite"},
+    "topology": {"single-cutover", "host-port"},
+}
+# The runtime moves straight to Vue 3, so an upgrade packet may not plan a
+# migration-build step. A residual audit may still name compat *leftovers*.
+RETIRED_RECIPE_IDS = {"vue-compat"}
 # Paths that plan no cutover: no recipes, no runtime lanes, no console baseline.
-NON_CUTOVER_PATH_IDS = {"deferred-inventory-only", RESIDUAL_AUDIT_PATH_ID}
+NON_CUTOVER_PATH_IDS = {RESIDUAL_AUDIT_PATH_ID}
 # Dev server and production build are separate runtime faces with different module
 # resolution, entry/URL topology and env handling. Each declared lane needs its own
 # named validation; green on one lane is not evidence about another.
@@ -279,9 +291,21 @@ def validate(data: Any, raw_size: int) -> list[str]:
         value = data.get(field)
         if not isinstance(value, str) or PLACEHOLDER.match(value.strip()):
             errors.append(f"{field} must be a concrete string")
+    declared_path = data.get("recommended_path")
+    if isinstance(declared_path, str) and declared_path.strip() not in PATH_IDS:
+        errors.append(
+            f"recommended_path {declared_path!r} is not supported; "
+            f"allowed={sorted(PATH_IDS)}"
+        )
     axes = data.get("axes")
-    if not isinstance(axes, dict) or set(axes) != {"runtime", "build", "topology"}:
+    if not isinstance(axes, dict) or set(axes) != set(AXIS_VALUES):
         errors.append("axes must contain runtime, build, and topology")
+    else:
+        for axis, allowed in AXIS_VALUES.items():
+            if not isinstance(axes[axis], str) or axes[axis] not in allowed:
+                errors.append(
+                    f"axes.{axis} {axes[axis]!r} is not supported; allowed={sorted(allowed)}"
+                )
     for field, limit in [("decision_records", 20), ("blockers", 20), ("high_risks", 20)]:
         value = data.get(field)
         if not isinstance(value, list) or len(value) > limit or not all(isinstance(item, str) for item in value):
@@ -316,6 +340,13 @@ def validate(data: Any, raw_size: int) -> list[str]:
     gate = data.get("batch_implementation_gate")
     path = data.get("recommended_path")
     errors.extend(validate_entry_mode(data, path))
+    if path != RESIDUAL_AUDIT_PATH_ID:
+        retired = sorted(RETIRED_RECIPE_IDS.intersection(map(str, recipes)))
+        if retired:
+            errors.append(
+                "named_recipes must not plan a migration-build step; the runtime "
+                "moves directly to Vue 3: " + ", ".join(retired)
+            )
     if status == "complete" and path not in NON_CUTOVER_PATH_IDS and not recipes:
         errors.append("complete summary requires named_recipes")
     if status == "complete" and not validations:

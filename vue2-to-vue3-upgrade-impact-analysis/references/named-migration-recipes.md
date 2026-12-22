@@ -5,6 +5,10 @@ Stage A **must name** applicable recipes with official/source URLs. Stage A
 Prefer compatibility / migration URLs from `official-docs-index.md` when
 citing Vue core, Router, Vuex/Pinia, test-utils, or Element Plus.
 
+`@vue/compat` is not a recipe here: this skill plans one direct cutover, and the
+summary validator rejects `vue-compat` in an upgrade packet. A residual audit may
+still name a cleanup recipe that removes a leftover compat alias.
+
 Canonical ids below are preferred. Extra kebab-case ids (for example
 host-port local names) are allowed in the packet; they still need a §8 row.
 
@@ -15,7 +19,7 @@ shape and what a failure proves. Do not run those commands here.
 
 | Recipe id | Tool | When to name | Typical globs | Implementation-stage command shape (do not run) | Human must accept |
 |---|---|---|---|---|---|
-| `vue-compat` | `@vue/compat` | Default `compat-big-bang` | `package.json`, `vue.config.js` / `vite.config.*`, `main.js` | alias `vue` → `@vue/compat`; set `compatConfig`; build | compat removal date / exit condition |
+| `manual-vue3-runtime` | Vue 3 breaking-changes guide | Every `direct-vue3` upgrade | `package.json`, build config, `main.js` / every entry | install `vue@3` with the matching `@vue/compiler-sfc`; `new Vue` → `createApp`; move global registrations onto the app instance; boot dev and build | every scan hit on a removed or changed API, one by one: nothing warns about them at runtime |
 | `gogocode-vue` | `gogocode-plugin-vue` + `gogocode-cli` (**unmaintained**) | Mechanical API/template breaks | `src/**/*.{vue,js,ts}` | `gogocode` vue plugin over `src` (then diff review) | every generated diff |
 | `gogocode-element` | `gogocode-plugin-element` (**unmaintained**, still `0.0.x`) | Element UI → Element Plus | `src/**/*.vue`, Element imports | `gogocode` element plugin; then visual sample pages | component/CSS leftovers |
 | `manual-vant4` | Vant official Vue 3 line | Vant 2 is used by a Vue2 mobile entry | mobile entry, Vant imports, mobile views and styles | move Vant 2 registrations/imports to the current Vue3-compatible Vant line; compare mobile states | component/API/style differences and browser floor |
@@ -102,7 +106,7 @@ readers cannot tell which lines still apply.
 
 Example phrasing in packet:
 
-> 命名配方：`vue-compat` + `gogocode-element`（URL…）。**本技能不执行。**
+> 命名配方：`manual-vue3-runtime` + `gogocode-element`（URL…）。**本技能不执行。**
 
 Forbidden in Stage A: `npx vue-upgrade-tool`, `gogocode -s`, `npm i vue@3`,
 alias edits, running transforms into `src-out`.

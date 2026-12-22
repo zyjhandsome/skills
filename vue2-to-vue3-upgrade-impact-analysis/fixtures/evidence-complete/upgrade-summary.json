@@ -4,16 +4,16 @@
   "analysis_status": "complete",
   "decision_status": "decided",
   "batch_implementation_gate": "ready",
-  "recommended_path": "compat-big-bang",
+  "recommended_path": "direct-vue3",
   "axes": {
-    "runtime": "compat",
+    "runtime": "direct-vue3",
     "build": "vite",
     "topology": "single-cutover"
   },
   "visual_acceptance_required": "yes",
   "lockfile_status": "present",
   "named_recipes": [
-    "vue-compat",
+    "manual-vue3-runtime",
     "webpack-to-vite",
     "gogocode-vue",
     "gogocode-element",
@@ -22,7 +22,7 @@
     "eslint-vue3"
   ],
   "named_validations": [
-    "vue-compat: alias vue to @vue/compat then build; fail = missing migration build",
+    "manual-vue3-runtime: install vue@3, switch the entry to createApp, boot dev and build; fail = the entry still calls Vue 2 APIs",
     "webpack-to-vite: vite build; fail = non-zero exit",
     "gogocode-vue: template/API codemod output reviewed per directory; fail = .sync, filters or removed instance APIs rewritten wrongly",
     "gogocode-element: primary form/table pages render; fail = Element Plus mapping missing",
@@ -37,7 +37,7 @@
   "runtime_lanes": ["dev", "build"],
   "recipe_constraints": [
     { "id": "webpack-to-vite", "after": ["node-lane"], "atomic": "yes" },
-    { "id": "vue-compat", "after": ["first-install"], "atomic": "yes" },
+    { "id": "manual-vue3-runtime", "after": ["first-install"], "atomic": "yes" },
     {
       "id": "gogocode-vue",
       "after": ["runtime-cutover"],
@@ -57,11 +57,12 @@
   "report_path": "fixtures/evidence-complete/vue2-to-vue3-upgrade-report.md",
   "inventory_path": "fixtures/evidence-complete/inventory.json",
   "decision_records": [
-    "fixtures/evidence-complete/decision-records/migration-path__compat-big-bang.md",
+    "fixtures/evidence-complete/decision-records/migration-path__direct-vue3.md",
     "fixtures/evidence-complete/decision-records/subsystem__build.md",
     "fixtures/evidence-complete/decision-records/subsystem__core-vue.md",
     "fixtures/evidence-complete/decision-records/subsystem__blockers.md",
     "fixtures/evidence-complete/decision-records/subsystem__router.md",
+    "fixtures/evidence-complete/decision-records/subsystem__store.md",
     "fixtures/evidence-complete/decision-records/subsystem__ui.md"
   ],
   "blockers": ["vue-count-to"],

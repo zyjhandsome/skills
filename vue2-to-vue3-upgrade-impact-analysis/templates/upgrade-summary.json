@@ -4,9 +4,9 @@
   "analysis_status": "partial",
   "decision_status": "needs_choice",
   "batch_implementation_gate": "frozen",
-  "recommended_path": "compat-big-bang",
+  "recommended_path": "direct-vue3",
   "axes": {
-    "runtime": "compat",
+    "runtime": "direct-vue3",
     "build": "vite",
     "topology": "single-cutover"
   },
@@ -28,6 +28,6 @@
   "ui_behavior_contract": {
     "required_assertions": []
   },
-  "next_action": "confirm_migration_path",
+  "next_action": "answer_open_questions",
   "generated_at": "<RFC3339>"
 }

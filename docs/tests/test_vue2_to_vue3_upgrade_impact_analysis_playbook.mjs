@@ -53,7 +53,13 @@ assert.ok(playbook.includes("baseline_state_ids"), "playbook must cite the G9 ex
 assert.ok(playbook.includes("delivery-visual-evidence/v1"), "playbook must use Delivery G9 schema");
 assert.ok(playbook.includes("Name, never run"), "playbook must keep analysis recipes unexecuted until Execute");
 assert.ok(playbook.includes("Composition API"), "playbook must keep Composition rewrite out of this change");
-assert.ok(playbook.includes("proceed:path:"), "playbook must require verbatim path tokens");
+for (const [name, doc] of [["playbook", playbook], ["usage", usage], ["README", readme]]) {
+  for (const retired of ["compat-big-bang", "microfrontend-coexist", "default_path_deviation", "after-runtime"]) {
+    assert.ok(!doc.includes(retired), `${name} still offers the retired path or option ${retired}`);
+  }
+  assert.ok(!/\b(?:confirm|proceed):[a-z<*]/.test(doc), `${name} must not ask for confirm:/proceed: reply tokens`);
+}
+assert.ok(playbook.includes("直接升到 Vue 3"), "playbook must state the single direct upgrade mode");
 assert.ok(playbook.includes("vue2-pages-to-vue3-host-migration-playbook.md"), "host-port must redirect to the A→B playbook");
 
 assert.ok(!/可(?:偏|走)?\s*Quick|否则可\s*Quick|Quick\s*直接\s*execute/i.test(corpus), "docs must not offer a Quick bypass");
@@ -184,7 +190,7 @@ for (const [name, wave] of inplaceWaves) {
   assert.ok(fence(wave).includes("应已存在"), `${name} prompt must declare required upstream artifacts`);
 }
 
-assert.ok(wave1.includes("confirm:output-dir"), "Wave 1 must suppress the analysis skill output-dir confirm prompt");
+assert.ok(wave1.includes("--output-dir OUTPUT_DIR"), "Wave 1 must pass the evidence directory explicitly");
 assert.ok(wave1.includes("evidence/vue2-to-vue3-upgrade"), "Wave 1 must write analysis under the change evidence dir");
 assert.ok(wave1.includes("不写 OpenSpec 状态") || wave1.includes("不 init OpenSpec"), "Wave 1 must not write OpenSpec state");
 assert.ok(wave2.includes("同一 CHANGE_ID") || wave2.includes("不要另建 change"), "Wave 2 must recover the Wave 1 change directory");
@@ -197,19 +203,20 @@ const wave2Prompt = fence(wave2);
 const wave3Prompt = fence(wave3);
 const wave4Prompt = fence(wave4);
 const wave5Prompt = fence(wave5);
-// Two numbering schemes collide here: the playbook's Wave 1-5 are session stages
-// while the analysis skill's Wave 0/1/2+ are question batches inside one run.
-// Without this said out loud, an agent in playbook Wave 1 answers the path, calls
-// subsystems "Wave 2 work", and defers them to the Frame session -- which cannot
-// record analysis decisions and bounces the user back. The analysis skill cannot
-// supply this: it does not know the playbook exists.
+// Wave 2 (Frame) cannot record analysis decisions, so an unanswered question that
+// leaks out of Wave 1 bounces the user straight back. The analysis skill cannot
+// say this itself: it does not know the playbook exists.
 assert.ok(
-  wave1Prompt.includes("全部提问批次") && wave1Prompt.includes("会话阶段"),
-  "Wave 1 must state that it covers every analysis question batch, and that the skill's wave numbers are not the playbook's"
+  wave1Prompt.includes("最多问三类问题") && wave1Prompt.includes("一次问完"),
+  "Wave 1 must cap the analysis questions and ask them together"
 );
 assert.ok(
-  /子系统[\s\S]{0,80}留到下一个会话|不得以「子系统是 Wave 2 的事」/.test(wave1Prompt),
-  "Wave 1 must forbid deferring subsystem decisions to the next session"
+  wave1Prompt.includes("不得把未答的问题留到下一个会话"),
+  "Wave 1 must forbid deferring analysis questions to the next session"
+);
+assert.ok(
+  wave3Prompt.includes("不可运行窗口") && wave4Prompt.includes("不可运行窗口"),
+  "Waves 3 and 4 must plan for the window in which a direct upgrade does not run"
 );
 assert.ok(
   wave1Prompt.includes("Node") && /Node[\s\S]{0,120}本波/.test(wave1Prompt),
@@ -276,7 +283,8 @@ assert.ok(backflow.includes("连续 2 次 G9 fail"), "backflow table must route 
 assert.ok(usage.includes("vue2-to-vue3-upgrade-impact-analysis-playbook.md"), "usage must point at the inplace playbook");
 assert.ok(usage.includes("openspec/changes/vue2-to-vue3-inplace-<SLUG>/evidence/vue2-to-vue3-upgrade"), "usage must document the playbook analysis path under the change dir");
 assert.ok(usage.includes("batch_implementation_gate"), "usage must explain the analysis gate");
-assert.ok(usage.includes("proceed:path:compat-big-bang"), "usage must show verbatim path tokens");
+assert.ok(usage.includes("`direct-vue3`") && usage.includes("`host-port-direct`"), "usage must name the two entry-decided paths");
+assert.ok(usage.includes("用平常的话回答"), "usage must say plain language is a valid answer");
 assert.ok(usage.includes("implementation_readiness"), "usage must keep implementation_readiness unset");
 assert.ok(!usage.includes("开始实施并改 package.json"), "usage must not authorize implementation");
 
