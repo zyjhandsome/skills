@@ -49,7 +49,8 @@ assert.ok(playbook.includes("唯一应用代码 mutation owner") || playbook.inc
 assert.ok(playbook.includes("search_graph") && playbook.includes("trace_path"), "playbook must default code discovery to Codebase Memory MCP");
 assert.ok(playbook.includes("get_code_snippet") && playbook.includes("query_graph"), "playbook must state the graph discovery order");
 assert.ok(playbook.includes("不得因图谱没有 Route 节点"), "empty route graph results must not prove that routes are absent");
-assert.ok(playbook.includes("baseline_state_ids"), "playbook must cite the G9 external-claim whitelist");
+assert.ok(!playbook.includes("G9 白名单") && !playbook.includes("baseline_state_ids"), "removed G9 whitelist");
+assert.ok(playbook.includes("--required-state-ids"), "send playbook state ids to G9");
 assert.ok(playbook.includes("delivery-visual-evidence/v1"), "playbook must use Delivery G9 schema");
 assert.ok(playbook.includes("Name, never run"), "playbook must keep analysis recipes unexecuted until Execute");
 assert.ok(playbook.includes("Composition API"), "playbook must keep Composition rewrite out of this change");
@@ -258,7 +259,7 @@ for (const [name, wave] of inplaceWaves) {
 // Cross-contract facts the playbook references must stay real upstream.
 assert.ok(wave2Prompt.includes("lockfile_digests"), "Wave 2 staleness check must use the inventory lockfile_digests producer, not an invented lock digest");
 assert.ok(wave2Prompt.includes("profile_inventory.py"), "Wave 2 staleness check must name the analysis script path");
-assert.ok(wave2Prompt.includes("5 个唯一状态"), "Wave 2 must top visual states up to the downstream G9 floor of five before spec approval");
+assert.ok(wave2Prompt.includes("5 个唯一状态"), "Wave 2 must top visual states up to the playbook minimum of five before spec approval");
 assert.ok(wave3Prompt.includes("truncated"), "Wave 3 interaction assertions must guard against a truncated inventory scan");
 assert.ok(wave3Prompt.includes("worktree"), "Wave 3 must plan the rollback-rehearsal worktree authorization and fallback");
 assert.ok(wave4Prompt.includes("worktree"), "Wave 4 rollback rehearsal must carry the worktree authorization/fallback rules");

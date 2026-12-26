@@ -15,7 +15,7 @@
 ## 1. Family 版本
 
 ```text
-family_version: delivery-family/1.6
+family_version: delivery-family/1.7
 handoff_schema: delivery-handoff/v1
 presentation_schema: delivery-presentation/v1
 structured_ui_schema: delivery-ui/v1
@@ -28,9 +28,14 @@ visible_skills:
 
 四个 Skill 和共享 references 必须原子安装/升级。发现缺失阶段或共享文件时停止跨阶段转换并报告缺失项；不要临时复制规则或创建替代 Router。
 
-**链式接力（宿主无关，按能力判定）：** handoff 校验通过且允许转换时，默认判定标准是——**当前宿主能否让 Agent 直接读取下一技能的 `SKILL.md`**（多数本地技能目录宿主均可，如 Claude Code / Cursor）。能读取则在**同一会话**读取并继续执行，不停下等用户复述；仅当宿主确实无法加载下一技能、或转换本身被闸门/阻塞项挡住时，才停止并提示「请使用 <next_skill>」。不为任何具体宿主写定制适配；换宿主时本规则无需修改。跨会话恢复走 `handoff-contract.md` 的持久化槽位（change 目录内 `handoff.json`）。
+**链式接力与恢复。** 用户未点名阶段时从 Frame 开始。允许转换时直接读取下一阶段 `SKILL.md` 继续，进度消息不要求回复。宿主确实无法加载时说明限制、已做尝试和入口。停点及审批以 `authorization-and-stops.md` 为准。
 
-**会话停点覆盖：** 当调用方在本会话明确要求阶段结束即停（固定信号：`会话停点覆盖`，或「本会话只执行一个 Wave / 不要加载下一个 Skill」），即使宿主能读取下一技能，也必须在 handoff 校验后停止，不得同会话打开或执行下一技能。有活跃 change 的阶段在停止前落盘 `handoff.json`。Explore 尚无 change：校验后的交接留在对话里，只有用户点名的路径可以另存副本，且不得写入 `openspec/changes/`。`next_skill: delivery-frame-spec` 表示下一会话进入 Frame；`next_skill: null` 表示建议结束或阻塞，不要提示进入 Frame。这是调用方覆盖，不是降级模式，也不改 `delivery-handoff/v1`。未出现这些信号时，仍走上方默认链式接力。
+1. “继续”先按用户指定任务、项目、会话匹配活跃 change 或已授权会话摘要。唯一匹配直接恢复，多项合理候选才列出差异请选。上下文压缩或会话恢复后重读当前阶段 `SKILL.md` 和适用契约。
+2. 已建档时核对正式工件、`handoff.json`、当前分支和已暂存/未暂存/未跟踪变更、批准绑定、失败计数及验证证据。快照过期以实际状态和正式工件为准，重建快照，保留有效授权，从首个未完成或失效步骤开始。未建档时先验证摘要中的事实。摘要不可得先重建可调查信息，只补问无法恢复的关键决定，绝不猜测授权。
+3. 短探索只留上下文。复杂探索形成关键选择或即将中断时，在会话提供可复用摘要，含问题与目标、证据、用户决定、Agent 建议、排除项与原因、未决项及下一步。只复用宿主已获许可的可恢复记录，无持久化时说明恢复限制。不得为此写项目文件或要求用户搬运 JSON。建档后将已确认目标、边界和验收归入提案与规格，技术取舍归入设计，Quick 用既有契约。
+4. 先脱敏再进入工件、命令参数、日志、测试证据或报告。将密钥、个人信息和无关内部数据换成占位符。保留最少必要原句、来源、授权条件和范围。边界不清回查授权原文，仍不明只问差异。脚本只能拦截部分常见模式，禁止先传原文再清理。
+
+**会话停点覆盖。** `会话停点覆盖`、「本会话只执行一个 Wave / 不要加载下一个 Skill」要求本阶段结束即停。建档后保存校验过的快照，明确下一会话入口，不加载下一阶段。Explore 仅在会话给出摘要。`逐闸门确认` 单独使用时保留原闸门，不额外引入会话切换。
 
 **建档停点覆盖（仅 Frame）：** 当调用方要求本会话只创建或恢复 change、禁止规格闸门（固定信号：`建档停点覆盖`，或「本波禁止规格闸门 / 只建 change」），Frame 可以创建 change、意图草稿和调用方点名的受管附件目录（附件不计入 `artifact_revision`），但不得询问范围批准、不得写入规格批准、不得把 `next_skill` 设为 plan 或 execute。handoff 的 `gate_status` 保持 `pending` 或 `n/a`，`next_skill: null`。这不是降级模式，也不改 schema。未出现这些信号时，Frame 仍走完整规格闸门。
 
@@ -38,42 +43,35 @@ visible_skills:
 
 ## 2. 硬前提与软依赖
 
-### 2.1 硬前提（无降级；非标称不得阶段转换）
+### 2.1 按路线解析能力
 
-以下能力是 Family 的**硬前提**。不为「未安装 / 未初始化」配置备用状态后端或证据后端。
-
-| 能力 | 角色 | 运行中实际失败时 |
-|---|---|---|
-| OpenSpec（仓库已 init） | 唯一工件/状态后端 | **停止**一切 mutation、artifact、gate 写入；报告故障与最后已验证状态；恢复后继续。禁止创建应急 Markdown 状态 |
-| Codebase Memory MCP（索引已建） | 唯一代码证据入口 | **停止**依赖证据的结论输出；报告故障（如索引损坏）；先修复/重建索引再继续。禁止用全仓 grep 转储替代图查询 |
-
-**Explore 阶段特例：** 不要求 SubAgent。OpenSpec 在 explore 仅只读上下文；若 OpenSpec 不可用，可输出只读建议并结束（`next_skill: null`），但**不得**在 OpenSpec 非 `initialized` 时转换到 `delivery-frame-spec`。
+正式建档的唯一工件后端是 OpenSpec。优先通过 Codebase Memory MCP 查代码证据。未建档探索与只读可用项目允许的文档、代码、测试及定向检索。Direct 按 `authorization-and-stops.md` 处理。不要因未使用的能力阻塞这些路线。Explore 不要求 SubAgent。
 
 ### 2.2 软依赖（缺失不阻断阶段转换）
 
 | 能力 | 角色 | 缺失时 |
 |---|---|---|
-| Superpowers | 方法层（TDD、systematic-debugging、review 等） | **不停止**。`capability_snapshot.superpowers` 标 `missing` 或 `inline`，遵循 `method-discipline-inline.md`；已加载则优先用 Superpowers 并标 `loaded` |
+| Superpowers | 方法层（TDD、systematic-debugging、review 等） | **不停止**。`capability_snapshot.superpowers` 标 `missing` 或 `inline`，已加载标 `loaded`。均按 `method-discipline-inline.md` 限定方法边界 |
 | SubAgent / worktree | 并行执行与（可选）独立审查载体 | 解析宿主并发上限与 worktree 支持写入 bindings。Explore **不要求** SubAgent。Plan/Execute 默认 inline；并行仅在独立性检查通过时。Medium/High `verified` 仍需独立审查（独立 SubAgent **或** 人类）——无二者则不得 `verified`，但可用顺序 inline 继续实施 |
 | 结构化提问 / 展示 UI | 可选体验层 | Markdown fallback；不改变语义或授权 |
 
-### 2.3 规则
+### 2.3 初始化、替代和失败
 
-- **不做安装态预检。** 阶段开始时不探测「是否安装/是否初始化」，直接按已就绪使用；第一次真实调用失败才触发对应行为。
-- **失败报告形状（中文，固定三行）：** 仅用于**硬前提**运行时失败或硬前提非标称状态。四份阶段 `SKILL.md` 各保留完整副本以便阶段内可读。
+按需探测版本、根目录、既有状态和项目限制。`openspec: cli-only` 按 `authorization-and-stops.md` 的初始化条件及 `openspec-adapter.md` 处理，严禁平行状态。图索引不足先按第 5 节恢复。合规等效方法须记录权限依据、实际来源、查询范围及验证结论，不伪造工具状态。正式 handoff 的 hard profile 要求 `evidence_mode: full`、`openspec: initialized` 和 `memory: ok` 或经证实的代码证据替代（见 `handoff-contract.md`）。未满足时保留真实快照、两个 next 置 null，继续不依赖缺失能力的工作。
+
+必要能力无法恢复且无等效替代，统一用三行报告：
 
 ```text
-缺什么：<memory|openspec 的具体异常枚举或错误摘要>
-能否降级：否（硬前提）；必须恢复后继续
-下一步请你：<例如：修复 Memory 索引后回复继续 / 同意执行已解析的 initialize_repo / 恢复 OpenSpec 后继续>
+S4 缺少什么及影响：<能力、具体失败和未验证范围>
+已尝试：<恢复、合规替代及失败证据>
+恢复入口：<前提、保留的工作和下一步>
 ```
 
-`memory` / `openspec` 与 `capability_snapshot` 键对齐：`memory` = Codebase Memory MCP（勿写成别的产品名）。Superpowers 缺失**不要**走三行停机报告。SubAgent/worktree 限制用三行前的技术摘要说明即可。
+### 2.4 推荐的用户级规则
 
-也可在三行前加一句技术摘要：「<能力> 调用失败：<错误摘要>。已停止 <受影响环节>。」
-- **`openspec: cli-only`（异常可恢复，不是降级模式）：** 变更车道第一次真实需要 OpenSpec 时若发现 CLI 可用但仓库未 init，将快照标为 `openspec: cli-only`，用上列三行报告，并提议已解析的 `initialize_repo`（常见候选：`openspec init`）。用户同意后执行该操作并恢复标称态；用户拒绝则 mutation / artifact / gate 写入全部停止（只读调查除外）。禁止为此创建应急 Markdown 状态源。Explore 的只读查找不算这次停机：仓库未 init 或 OpenSpec 不可用时，记下真实状态并完成地图，以 `next_skill: null` 结束；只有用户要求转入 Frame 时才发三行报告并提议 `initialize_repo`。
-- **Hard profile 转换门禁：** `validate_handoff.mjs`（`--profile hard`）要求阶段转换时硬前提标称：`memory: ok`、`openspec: initialized`。`superpowers` 可为 `loaded` / `missing` / `inline` / `partial(...)`，**单独不阻断**转换。`evidence_mode` 恒为 `full`（无 degraded 取证模式）。
-- 硬前提出现非标称值（含 `openspec: cli-only`）时不得携带阶段转换（`next_skill`/`next_action` 保持 `null`，`stop_condition` 写明故障）。
+宿主同时加载方法类技能时，可在项目规则中明确以下边界。仅用户授权后修改项目规则。
+
+> delivery-* 流程的正式工件只放在对应 OpenSpec change 内。以 delivery 的闸门、提问、阶段衔接和 git 规则为准。Superpowers 仅提供 TDD、调试、验证与审查方法，不另写 docs/superpowers/。
 
 ## 3. 能力绑定记录
 
@@ -113,7 +111,7 @@ visible_skills:
 ## 4. 语言与命名约定（全家族）
 
 - 四份 `SKILL.md` 为英文；**所有面向人的 Markdown 工件默认中文**（简报/契约/设计/任务/验证报告的正文、标题、表格），遵循 `references/` 下的中文模板。
-- 保持英文的仅有：路径、命令、代码标识符、机读键/枚举（如 `medium`/`high`、handoff 键）、原始工具/测试输出（原样粘贴），以及 OpenSpec 的机器解析骨架（如 `## Requirements`、`### Requirement:`、`#### Scenario:`、`SHALL`/`MUST`——以当前 OpenSpec schema 实际声明为准）。
+- 保持英文的仅有：路径、命令、代码标识符、机读键/枚举（如 `medium`/`high`、handoff 键）、已脱敏的必要工具/测试输出，以及 OpenSpec 的机器解析骨架（如 `## Requirements`、`### Requirement:`、`#### Scenario:`、`SHALL`/`MUST`——以当前 OpenSpec schema 实际声明为准）。
 - 用户使用其他语言时跟随用户语言；机读骨架仍保持英文。
 - 简报各部分用**稳定标题名**引用（如「意图」「代码事实」「开放问题清单」），不用章节号（`§` 等）。引用本家族契约章节时可用「family-contract 第 N 节」或标题名，避免与简报标题规则混淆。
 
@@ -121,9 +119,9 @@ visible_skills:
 
 已知存在于磁盘的路径/符号（git status、用户告知、先前读取、契约/任务引用）被 Memory `search_graph` / `search_code` / `get_code_snippet` 漏检时：
 
-1. 视为索引过期，**先重建/刷新索引**（`index_repository` 或等价操作）再重查；
+1. 视为索引过期，项目允许且当前路线需要时**先重建/刷新索引**（`index_repository` 或等价操作）再重查；
 2. 图查询 miss 不得作为「代码不存在」的证据；
-3. 重建后仍失败 → 按第 2.1 节硬前提故障处理（停止并报告）。
+3. 仍失败时按第 2.3 节核对等效替代和影响。
 
 执行阶段编辑代码后，依赖影响面证据前先确认索引新鲜度。
 
@@ -139,7 +137,7 @@ node delivery-frame-spec/tests/run_all.mjs
 
 改动会话停点/建档停点信号词、G9 证据结构或 `external_artifacts` 形状后，另跑 `node delivery-frame-spec/tests/run_all.mjs --with-consumers`，确认仓库内按名组合本家族的剧本没有悬空引用。
 
-**现行验收入口只有 `run_all.mjs`。** `delivery-execute-verify/tests/legacy/` 下的 prompt 对照文档是历史场景集，不是现行行为验收标准。
+脚本自检不能替代独立沙箱中的真实 Agent 行为验收。
 
 ## 7. 升级与兼容规则
 
@@ -148,3 +146,7 @@ node delivery-frame-spec/tests/run_all.mjs
 3. Memory 调用前发现当前 MCP schema；Superpowers 记录实际加载来源或 `delivery-inline`；SubAgent 使用宿主实际并发上限。
 4. 外部能力升级后，只重新验证受影响的 adapter、工件和 gate。
 5. handoff 是可验证的传输快照，不是第二状态源；OpenSpec change 仍是变更车道的唯一权威状态。快照的持久化槽位见 `handoff-contract.md`。
+
+### 1.6 → 1.7
+
+旧版 v1 快照仍可读。算法 2 忽略闸门记录和任务勾选。无法证明绑定当前工件的旧批准按 `handoff-contract.md` 第 4 节核实或补齐，切勿直接沿用不同算法的摘要。缺块用 `record-gate --init`，不会自动授予权限。旧任务在 Plan 补齐「对应需求/场景」和「失败测试或已批准替代验证」。G9 使用审批矩阵与 `--required-state-ids` 增补的必测状态，保留原有有效报告，不设家族统一五行下限。

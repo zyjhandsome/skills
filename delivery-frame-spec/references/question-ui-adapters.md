@@ -92,7 +92,7 @@ applies_when:
 
 - `header`: `规格闸门` 或 `实现闸门`；
 - `question`: 可见范围、风险/代价、回滚、下一步、推荐及依据；
-- `options`: `建议：开始…` / `先不…` / `有修改（说明）`。
+- `options` 按 `authorization-and-stops.md` 选择相应授权选项。合并提问必须保留只确认规格和要求修改两个选择。
 
 Agent 内部检查项不进入 `questions[]`。用户批准仅覆盖题干中明确展示的范围、风险和 warnings。
 

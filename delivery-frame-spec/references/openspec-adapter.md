@@ -1,6 +1,6 @@
 # OpenSpec semantic adapter（Delivery Family 共用）
 
-本文件把 Delivery Family 的语义操作解析到当前安装的 OpenSpec 能力。命令名和默认工件路径只是候选，不是稳定 API。OpenSpec 是硬前提：默认仓库已 `init`、CLI 可用；不为未安装/未初始化配置备用路径（见 `family-contract.md` 第 2 节）。
+Resolver 以当前 CLI 和 schema 为准。正式 change 才需要 OpenSpec，按 `authorization-and-stops.md` 核对授权和初始化条件。
 
 ## 目录
 
@@ -18,13 +18,13 @@
 3. 把本阶段需要的语义操作解析到实际入口，写入 `capability_bindings.openspec`。
 4. 只执行已解析且与当前 route/gate 相符的操作。
 
-禁止为了探测而创建 change、修改工件或执行 archive。若变更车道第一次真实需要 OpenSpec 时发现仓库未初始化（`openspec: cli-only`），停止 mutation/gate，用 `family-contract.md` 固定三行报告，并提议已解析的 `initialize_repo`；用户拒绝则变更车道保持停止（只读除外）。Explore 的只读 `inspect_change` 不属于这次停机：标真实 `cli-only` 或 `unavailable` 后继续地图，用户要求转入 Frame 时再按本段处理。
+禁止为探测创建 change、写工件或归档。先确定项目约定和已有 store 绑定，核实 `planningHome.root`、`changesDir`、`changeDir` 和 `resolvedOutputPath`。有独立 store 时核对仓库与 store 的映射，不要擅自另建本地根。已注册独立 store 需要时使用 `--store <id>`。未初始化按统一条件自动准备，复查 diff 并说明新增路径。
 
 ## 2. 语义操作
 
 | 语义操作 | 用途 | 常见候选（仅提示） |
 |---|---|---|
-| `initialize_repo` | 采用/初始化 OpenSpec 仓库 | `openspec init` |
+| `initialize_repo` | 在已确认根内初始化并复核 | `openspec init --tools none --no-animation .` |
 | `create_change` | 创建/提出 change | `openspec new change "<id>"`（只建目录和 `.openspec.yaml`；不要用一步生成全部工件的入口，它会越过规格闸门和实现闸门） |
 | `inspect_change` | status、active change、artifact readiness | `openspec status --change "<id>" --json`、`openspec list --json`、`openspec list --specs --json`、`openspec show "<spec-id>" --type spec` |
 | `continue_artifacts` | 生成或更新 proposal/spec/design/tasks | `openspec instructions <artifact> --change "<id>" --json` 取模板与约束后写文件；修订已有工件可用 `openspec-update-change` |
@@ -33,7 +33,7 @@
 | `verify_coherence` | 规格—实现一致性 | 当前安装有 verify 类入口时用它；没有时由 Agent 逐条 Requirement/Scenario 对照实现并记录 |
 | `archive_change` | sync/archive 已验证 change | `openspec-archive-change`、`openspec archive "<id>"` |
 
-**结构校验的通过条件：** `openspec validate "<id>" --type change --json` 返回的 `items[].valid` 全为 `true`。默认不加 `--strict`；WARNING 逐条处理或在闸门摘要里列出。规格闸门、实现闸门和 `verified` 之前各跑一次。
+**结构校验。** 规格闸门、实施批准和 verified 前运行 `openspec validate "<id>" --type change --json`，确认返回当前 change，非空 `items[].valid` 全真。检查警告并按统一授权处理。OpenSpec 2.2.0 的 spec-driven 用 `openspec instructions specs --change <id> --json` 核对完整层级路径、触发与结果、Purpose 和 500 字上限。另跑 `--strict` 检查会升级的警告。版本或 schema 改变时重新核验。
 
 **`.openspec.yaml` 标记：** `skip_specs: true` 表示本 change 没有规格级行为变化，此时 `specs/` 下不得有文件；`retire_capabilities: true` 用于下线整个 capability。两者都会改变归档行为，已计入 `artifact_revision`。
 
@@ -70,9 +70,8 @@ Capabilities 中的 kebab-case 名必须与后续 `specs/<name>/spec.md` 一致�
 
 ## 4. 失败与升级
 
-- CLI 运行中真实失败（命令报错、schema 读不出）：按 `family-contract.md` 硬前提故障处理——停止 mutation/gate 写入并用固定三行报告，恢复后继续。
-- 仓库未 init 但 CLI 可用：标 `openspec: cli-only`，提议 `initialize_repo`；同意则执行并恢复 `initialized`，拒绝则 mutation 停止。这不是 degraded 取证模式。
-- 解析不到必需语义操作：将 `openspec` 标为真实状态（`unavailable` 或 `cli-only`）；只读可继续，mutation 停止。
+- `cli-only` 先按第 1 节定位和核实初始化条件。只读、纯探索和 Direct 不初始化。条件不明先查配置及同类变更。
+- 真实失败时记录当前能力，尝试合规等效语义操作和定点修复。禁止全局安装或替代状态源。无可行方案时按 `family-contract.md` 第 2.3 节报告受影响步骤。
 - OpenSpec 版本/schema 在流程中变化：标记依赖旧绑定的 artifact/gate stale，重新解析所需操作并做定点验证。
 - 旧 alias 失效但语义操作仍可解析：更新绑定即可，不修改核心阶段规则。
 - archive 行为、sync 提示或确认形态变化：保留当前版本的交互，不在 Delivery Skill 中复制它们。

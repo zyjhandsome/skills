@@ -3,14 +3,15 @@
 ## 路由决策
 
 ```text
-是否要求修改？
+先检查用户终点、既有成果和有效授权。目标价值或方向不清先进入 Explore。只缺业务规则在 Spec 对齐。是否要求修改？
 ├─ 否 → 只读
 └─ 是
-   ├─ 失败/回归？→ 调试
-   ├─ 已有批准且可执行的任务清单？→ delivery-execute-verify
+   ├─ 无行为影响的小文字修正？→ 查程序依赖并按 `authorization-and-stops.md` 判 Direct
+   ├─ 失败/回归？→ 调试并按实际风险路由
+   ├─ 已有批准且任务可执行？→ 先复核当前风险、覆盖、修订、授权与 G8，再转 Execute
    ├─ 已有批准的规格？→ delivery-plan-tasks
-   ├─ 局部影响可限定且无红线信号？→ 快速
    ├─ 命中红线或多个升级信号？→ 高风险
+   ├─ 局部影响可限定且无红线信号？→ 快速
    └─ 其他情况 → 标准
 ```
 
@@ -41,6 +42,10 @@
 写入活跃 OpenSpec change 的 `proposal.md`。含 explore handoff 时必须带下方勾选块（与 Standard 简报同标题）；无则写 `N/A — 无 explore handoff`。
 
 ```text
+- 原始请求：<脱敏原句>
+- 来源及授权条件：<必要引用、范围和限制>
+- 建议车道/风险：Quick / low
+- 停点覆盖：none
 目标：
 非目标：
 影响文件/符号：
@@ -66,7 +71,7 @@
 <!-- delivery:gate-record:end -->
 ```
 
-**通用实施批准**：任何车道开始实施前都必须获得用户显式放行。快速 / 调试-低风险 = 用户批准本契约；标准（中风险）/ 高风险 = `delivery-plan-tasks` 的实现闸门。契约写完 ≠ 可以开工；`record-gate --gate impl` 尚未按 handoff-contract.md 第 4 节记录批准时，禁止交接给 `delivery-execute-verify` 执行变更。
+**通用实施批准**按 `authorization-and-stops.md` 判定，正式实施先按 `handoff-contract.md` 第 4 节记录并复核。Direct 负例包括测试断言、脚本匹配文案、Skill 指令、权限提示及 i18n key。不能确认无依赖即重新定级。
 
 **Quick 收尾形状（防历史债务回潮）：** execute 阶段仍须产出 `verification.md`（命令/时间/结果）。勿把缺少 verification 的旧 polish archive 当作模板。
 

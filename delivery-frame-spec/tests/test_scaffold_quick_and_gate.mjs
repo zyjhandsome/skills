@@ -6,6 +6,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GATE_START } from "../scripts/gate_record.mjs";
 import { hashChange } from "../scripts/hash_change_artifacts.mjs";
+import { deriveRepoRootFromChangeDir } from "../scripts/validate_handoff.mjs";
+import { worktreeRevision } from "../scripts/authorization.mjs";
 import { buildHandoff } from "../scripts/delivery_scaffold.mjs";
 
 const SCAFFOLD = resolve(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "delivery_scaffold.mjs");
@@ -64,9 +66,11 @@ function tickAll(dir) {
 
 /** @param {string} dir */
 function writeVerification(dir) {
+  const project = deriveRepoRootFromChangeDir(dir);
+  const proof = project ? "- 工作区修订：" + worktreeRevision(dir,project) + "\n" : "";
   write(
     join(dir, "verification.md"),
-    "# 验证\n\n- 命令：npm test\n- 时间：" + new Date().toISOString() + "\n- 退出码/结果：pass\n"
+    "# 验证\n\n" + proof + "- 命令：npm test\n- 时间：" + new Date().toISOString() + "\n- 退出码/结果：pass\n"
   );
 }
 
@@ -175,6 +179,9 @@ try {
   assert.equal(read(proposal), pending);
   assert.equal(restore(approved).status, 0);
   assert.ok(read(proposal).includes("W1"));
+  assert.match(scaffold("close-out", "--change-dir", old, "--review-status", "pass", "--reviewer", "independent").stderr,
+    /predates implementation approval/, "restoration cannot reuse evidence from before recording");
+  writeVerification(old);
   const resume = scaffold("close-out", "--change-dir", old, "--review-status", "pass", "--reviewer", "independent");
   assert.equal(resume.status, 0, resume.stderr);
   assert.deepEqual(JSON.parse(read(join(old, "handoff.json"))).stage_payload.implementation_gate, {
@@ -212,6 +219,9 @@ try {
   assert.equal(spawnSync(process.execPath, [validateChangeCli, nested, "--claim-verified"], { encoding: "utf8" }).status, 0);
   assert.equal(scaffold("close-out", "--change-dir", nested, "--review-status", "pass", "--reviewer", "r").status, 0);
 
+  write(join(nestedRepo,"src/export.py"),"changed after tests");
+  const moved = scaffold("close-out","--change-dir",nested,"--review-status","pass","--reviewer","r");
+  assert.match(moved.stderr,/stale worktree verification revision/);
   const exploreRoot = join(root, "explore-repo");
   mkdirSync(exploreRoot);
   const init = spawnSync("git", ["init"], { cwd: exploreRoot, encoding: "utf8" });

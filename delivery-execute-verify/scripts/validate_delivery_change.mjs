@@ -6,7 +6,7 @@
  *
  * Usage:
  *   node validate_delivery_change.mjs <change_dir> [--tasks <path>] [--verification <path>]
- *                                     [--repo-root <path>] [--claim-verified]
+ *                                     [--repo-root <path>] [--preflight] [--claim-verified]
  *                                     [--visual-report <path>] [--required-state-ids <additional-ids>]
  */
 
@@ -15,6 +15,7 @@ import { readFileSync, readdirSync, statSync, existsSync, realpathSync } from "n
 import { resolve, join, dirname, isAbsolute, normalize } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import process from "node:process";
+import { checkImplementation, worktreeRevision } from "../../delivery-frame-spec/scripts/authorization.mjs";
 import { parseGateRecord } from "../../delivery-frame-spec/scripts/gate_record.mjs";
 import { CHECKBOX_LINE, hashChange, normalizeRevision } from "../../delivery-frame-spec/scripts/hash_change_artifacts.mjs";
 import { deriveRepoRootFromChangeDir } from "../../delivery-frame-spec/scripts/validate_handoff.mjs";
@@ -25,7 +26,7 @@ export const TASK_START = /^- \[(?<status>[^\]\s]| )\] .+$/m;
 // because the Chinese templates emit the fullwidth colon. Do not reword the labels in the
 // templates without updating these patterns.
 //
-// Limited synonym set (delivery-family/1.5, P3-2): the aliases below are the near-synonym
+// Limited synonym set (P3-2): the aliases below are the near-synonym
 // labels observed in real field use (R3). They are ACCEPTED on read so a hand-written task
 // does not force a full revision re-bind, but templates and delivery_scaffold.mjs MUST keep
 // emitting only the canonical labels (first alternative in each group). Do not extend this
@@ -267,6 +268,7 @@ function verificationChecks(tasks, verification, summaries, errors, approvedAt) 
     const expected = checks.get(command) || taskExpected.get(command) || "";
     if (!command || isPlaceholder(command)) errors.push("verification artifact missing command evidence");
     if (!time || !isRfc3339(time)) errors.push("verification time evidence must be RFC3339");
+    else if (Date.parse(stripBackticks(time)) > Date.now()) errors.push("future verification timestamp for " + command);
     else if (approvedAt && Date.parse(stripBackticks(time)) < Date.parse(approvedAt)) {
       errors.push("verification predates implementation approval for " + command);
     }
@@ -728,7 +730,7 @@ function isDir(p) {
 
 function main() {
   const args = process.argv.slice(2);
-  /** @type {{tasks: string | null, verification: string | null, repoRoot: string | null, claimVerified: boolean, visualRequired: boolean, visualReport: string | null, expectedVisualRevision: string | null, requiredStateIds: string[]}} */
+  /** @type {{preflight?:boolean, tasks: string | null, verification: string | null, repoRoot: string | null, claimVerified: boolean, visualRequired: boolean, visualReport: string | null, expectedVisualRevision: string | null, requiredStateIds: string[]}} */
   const opts = {
     tasks: null,
     verification: null,
@@ -752,6 +754,9 @@ function main() {
       case "--repo-root":
         opts.repoRoot = args[++i];
         break;
+      case "--preflight":
+        opts.preflight = true;
+        break;
       case "--claim-verified":
         opts.claimVerified = true;
         break;
@@ -774,7 +779,7 @@ function main() {
   if (positional.length !== 1) {
     console.error(
       "usage: node validate_delivery_change.mjs <change_dir> [--tasks <path>] " +
-        "[--verification <path>] [--repo-root <path>] [--claim-verified] " +
+        "[--verification <path>] [--repo-root <path>] [--preflight] [--claim-verified] " +
         "[--visual-report <path>] [--expected-visual-revision <assertion>] [--required-state-ids <additional-ids>]"
     );
     return 2;
@@ -796,7 +801,7 @@ function main() {
 
 /**
  * @param {string} changeDir
- * @param {{tasks?: string|null, verification?: string|null, repoRoot?: string|null, claimVerified?: boolean,
+ * @param {{preflight?:boolean, tasks?: string|null, verification?: string|null, repoRoot?: string|null, claimVerified?: boolean,
  *   visualRequired?: boolean, visualReport?: string|null, expectedVisualRevision?: string|null,
  *   requiredStateIds?: string[], summaries?: string[]}} opts
  */
@@ -849,7 +854,14 @@ export function checkChange(changeDir, opts) {
   }
 
   const proposal = join(changeDir, "proposal.md");
-  const impl = opts.claimVerified && isFile(proposal) ? parseGateRecord(readFileSync(proposal, "utf8")).impl : null;
+  let impl = null;
+  if (opts.preflight || (opts.claimVerified && isFile(proposal))) {
+    try {
+      const gates = parseGateRecord(readFileSync(proposal,"utf8"));
+      if (opts.preflight || gates.impl) impl = checkImplementation(changeDir);
+      if (impl?.recordedAt && tasksPath !== resolve(changeDir,"tasks.md")) errors.push("unbound tasks override");
+    } catch (error) { errors.push(error.message); }
+  }
   let verificationText = null;
   if (opts.claimVerified) {
     const incomplete = blocks
@@ -871,7 +883,14 @@ export function checkChange(changeDir, opts) {
       errors.push(`verification artifact missing: ${verificationPath}`);
     } else {
       verificationText = readFileSync(verificationPath, "utf-8");
-      evidence = verificationChecks(tasksText, verificationText, opts.summaries ?? [], errors, impl?.approvedAt);
+      evidence = verificationChecks(tasksText, verificationText, opts.summaries ?? [], errors, impl?.recordedAt ?? impl?.approvedAt);
+      const stamps = [...verificationText.matchAll(/^- 工作区修订：[ \t]*(\S+)[ \t]*$/gm)];
+      if (stamps.length || (impl?.recordedAt && (effectiveRepoRoot || impl.basis !== "live"))) {
+        try {
+          const actual = worktreeRevision(changeDir, effectiveRepoRoot);
+          if (stamps.length !== 1 || stamps[0][1] !== actual) errors.push("missing or stale worktree verification revision");
+        } catch (error) { errors.push(error.message); }
+      }
     }
   }
 

@@ -40,6 +40,9 @@ for (const text of [
   "skip_specs",
   "retire_capabilities",
   "items[].valid",
+  "planningHome.root",
+  "2.2.0",
+  "openspec init --tools none --no-animation .",
 ]) {
   assert.ok(adapter.includes(text), `adapter missing ${text}`);
 }
@@ -59,4 +62,4 @@ assert.ok(
   !read("SKILL.md").includes("one Requirement + Scenario) — do not expand"),
   "Frame must not tell Quick to invent a minimal spec unconditionally"
 );
-console.log("PASS: delta spec template and adapter match OpenSpec 2.1.1");
+console.log("PASS: delta spec template and adapter match OpenSpec 2.2.0");

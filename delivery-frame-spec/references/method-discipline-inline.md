@@ -1,12 +1,17 @@
-# Inline method discipline（Superpowers 软依赖回退）
+# 方法纪律与 Superpowers 边界
 
-当宿主未安装 Superpowers，或所需方法无法加载时：**不要停机**。把 `capability_snapshot.superpowers` 标为 `missing` 或 `inline`，在 `capability_bindings.superpowers` 记录 `source: delivery-inline`，并遵守本文件的最小纪律。已加载 Superpowers 时优先用其对应方法，本文件作核对清单。
+四个阶段始终遵循本文件。可用时借用方法，缺失时使用下列内联纪律并记录 `source: delivery-inline`。优先遵守用户、宿主和项目的强制约束。
 
-本文件不是第二状态源，也不替代 OpenSpec / Memory 硬前提。
+## Superpowers 已加载时的边界
+
+- brainstorming 借用先调查再比较的方法。提问走 `batch-clarification.md`，不写 `docs/superpowers/specs/`，不强制跳往 writing-plans。禁止探索时修改项目。
+- writing-plans 借用任务依赖、签名、断言与评审重点。不写 `docs/superpowers/plans/`，不插入提交或额外派发步骤。不得用 openspec-propose 一次跨过闸门。
+- subagent-driven-development / executing-plans 可借用自含任务包与规格、质量双审。禁止按 “Rulings, not stalls” 裁决业务分歧，按 `alignment_backflow` 回流。子任务不得再派发、自动提交或另设任务台账。
+- test-driven-development、systematic-debugging、verification-before-completion 可借用，仍需适用的 G1–G9 与验证报告。不自动转 finishing-a-development-branch。using-git-worktrees 仅在已授权时使用。
 
 ## 探索 / 定框（对应 brainstorming）
 
-- 实质分叉给 2–3 个选项，各带利弊与一句推荐依据。
+- 存在实质分叉时比较真实候选，给出依据和推荐。若只有一个合理方向，按 Explore 退出条件检查。
 - 不把探索地图当成已批准规格；不替用户锁定产品范围。
 
 ## 计划（对应 writing-plans）
@@ -19,12 +24,15 @@
 - 行为变更：先只写失败测试 → 观察 RED（正确原因）→ 最小实现 → 观察 GREEN → 再重构。
 - **禁止**同一并行工具批次里同时改失败测试与生产代码。
 - 若本 Agent 已先写了未经验证的实现：撤掉该实现，从 RED 重来（勿删用户既有代码）。
-- TDD 确实不适用时：记录原因、替代验证与残留覆盖缺口。
+- 写测试前说明哪项缺失行为会使测试失败，独立推导期望值，避免复用被测构造逻辑。
+- TDD 确实不适用时记录原因、替代验证与残留覆盖缺口。
 
 ## 调试（对应 systematic-debugging）
 
 失败时暂停普通实施：复现 → 证据（日志/输入/环境）→ 限定失败路径 → 一个可证伪根因假设 → 一次最小实验 → 修根因 → 重跑原复现与回归。  
-重试偶然通过 ≠ flaky；需有非确定性基础设施/时序证据。
+单次重试通过不能证明偶发。旧断言与新批准行为冲突时保留旧失败证据，按已批标准更新期望并保留原覆盖。不得因失败降低验收。
+
+按失败用例与错误特征标识同一故障，在现有任务或验证记录中持久化累计连续失败数、尝试假设、证据、已排除原因、影响、回流次数和恢复点。换写法、切会话、压缩或重命名不清零。没有新证据或可检验假设立即停止该路径。同一故障连续 3 次修复失败必须停止修补并重新分析。能定位时提前回流，方向错回 Explore，业务或验收冲突回 Frame，设计或依赖错误回 Plan，实现缺陷由 Execute 自修，环境先尝试获准恢复。回流携带原包，核对失效级联并复核授权。第二次回流仍未解决，停止重复尝试，说明实际缺失项，按 S2/S3/S4 处理并继续其他获准工作。
 
 ## 完成前验证（对应 verification-before-completion）
 

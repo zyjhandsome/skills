@@ -57,7 +57,8 @@ assert.ok(playbook.includes("npm run dev，不是 npm run serve"), "the Vue2 ref
 assert.ok(playbook.includes("preinstall 强制 pnpm，禁止 npm install 和 npm run serve"), "the Vue3 reference must forbid npm commands rejected by the repository");
 assert.ok(playbook.includes("本波禁止规格闸门"), "Wave 1 must defer the specification gate");
 assert.ok(playbook.includes("建档停点覆盖"), "Wave 1 must enable the Frame scaffold-only overlay");
-assert.ok(playbook.includes("baseline_state_ids"), "playbook must cite the G9 external-claim whitelist");
+assert.ok(!playbook.includes("G9 白名单") && !playbook.includes("baseline_state_ids"), "removed G9 whitelist");
+assert.ok(playbook.includes("--required-state-ids"), "send playbook state ids to G9");
 assert.ok(!/可(?:偏|走)?\s*Quick|否则可\s*Quick|Quick\s*直接\s*execute/i.test(corpus), "docs must not offer a Quick bypass");
 assert.ok(!/delivery-execute-verify\s*(?:↔|→).*migrate[^\n]*execute/i.test(corpus), "docs must not assign execution to both Delivery and migrate");
 assert.ok(!/mode=execute|migrate execute/i.test(playbook), "playbook must not invoke migrate execute");

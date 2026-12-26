@@ -474,11 +474,7 @@ page-scoped 样式、A 的计算颜色/字体/图标身份。不得用 B 全局�
 
 Fresh Verification Gate：构建/测试、Requirement/Scenario、页面身份、功能/权限/
 错误/交互、<G9_ROOT> 的 Delivery G9、rollback、OpenSpec coherence、High 独立
-审查（独立 SubAgent 或人类，pass/warn 且无 CRITICAL）。领域 visual 可按 G9
-白名单引用（baseline_state_ids / identity_route / identity_marker /
-comparison_boundary / style_closure_status / color_metrics /
-typography_metrics / icon_identity / table_metrics / rollback_fixture），
-但不能替代 G9。
+审查（独立 SubAgent 或人类，pass/warn 且无 CRITICAL）。领域视觉证据可在 handoff 的 external_artifacts 中用路径加 digest 引用，不能替代 Delivery G9。将本剧本必测状态 ID 通过 --required-state-ids 传给 G9 校验器。
 
 全部通过后写 verification.md 和 verified handoff：overall_status=verified，
 archive.status=deferred_to_openspec。不 archive/commit/push/PR/部署/切流。

@@ -18,6 +18,7 @@
  * Zero dependencies (Node >= 18). Exit 0 = chain holds, 1 = regression.
  */
 
+import { worktreeRevision } from "../scripts/authorization.mjs";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -225,7 +226,7 @@ function main() {
     check("execute: record-gate exits 0", recorded.status === 0, (recorded.stdout ?? "") + (recorded.stderr ?? ""));
     writeFileSync(
       join(change, "verification.md"),
-      "# 验证记录\n\n### 主验证证据\n- 命令：pytest tests/test_export.py -q\n" +
+      "# 验证记录\n- 工作区修订：" + worktreeRevision(change,root) + "\n\n### 主验证证据\n- 命令：pytest tests/test_export.py -q\n" +
         `- 时间：${nowRfc3339()}\n- 结果：exit 0 / 2 passed / 通过\n`,
       "utf-8"
     );

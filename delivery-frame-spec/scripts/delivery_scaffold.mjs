@@ -34,6 +34,7 @@ import { join, resolve, basename, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import process from "node:process";
 
+import { allowDelegation, allowRequest, checkRedaction, delegation, requireLiveScope, worktreeRevision } from "./authorization.mjs";
 import { hashChange, normalizeRevision } from "./hash_change_artifacts.mjs";
 import { CURRENT_FAMILY_VERSION, deriveRepoRootFromChangeDir, validate } from "./validate_handoff.mjs";
 import { emptyGateBlock, parseGateRecord, upsertGateLine, GATE_START } from "./gate_record.mjs";
@@ -70,7 +71,7 @@ const STAGE_PAYLOAD_SKELETONS = {
       remaining_blockers: [],
     },
     traceability: [],
-    readiness_result: { blockers: [], warnings: [], suggestions: [] },
+    readiness_result: { status: "pending", binds_to_revision: null, blockers: [], warnings: [], suggestions: [] },
     validation_plan: [],
     quality_profiles: {},
     visual_validation_plan: [],
@@ -118,7 +119,7 @@ const STAGE_PRESENTATION = {
 };
 
 export function nowRfc3339() {
-  return new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+  return new Date().toISOString();
 }
 
 /** @param {string} cwd @returns {string | null} */
@@ -219,7 +220,7 @@ export function buildHandoff(stage, changeDir, previous, repoRoot = null) {
     required_inputs: [],
     stop_condition:
       stage === "delivery-explore"
-        ? "方向尚未选定，等待用户选择"
+        ? "S2: 方向尚未选定，等待用户选择"
         : "<草稿：填写当前真实停止条件；允许转换时清空并设置 next_skill/next_action>",
     stage_payload: structuredClone(
       STAGE_PAYLOAD_SKELETONS[/** @type {keyof typeof STAGE_PAYLOAD_SKELETONS} */ (stage)]
@@ -234,7 +235,9 @@ export function buildHandoff(stage, changeDir, previous, repoRoot = null) {
     },
   };
   if (stage === "delivery-execute-verify") {
-    handoff.stage_payload.implementation_gate = readImplementationGate(changeDir);
+    const gate = readImplementationGate(changeDir);
+    handoff.stage_payload.implementation_gate = gate;
+    if (gate?.approval_mode) handoff.stage_payload.risk = gate.approval_mode === "request" ? "low" : "medium";
   }
   return handoff;
 }
@@ -248,6 +251,7 @@ function readImplementationGate(changeDir) {
   const gate = parsed.impl;
   if (!gate || gate.status !== "approved" || !gate.revision) return null;
   return {
+    ...(gate.basis && gate.basis !== "live" ? {approval_mode:gate.basis, recorded_at:gate.recordedAt} : {}),
     approved_by: gate.approvedBy,
     approved_at: gate.approvedAt,
     binds_to_revision: gate.revision,
@@ -332,6 +336,9 @@ ${f.skipSpecs ? "无（.openspec.yaml 已设 skip_specs: true）" : `- ${f.capab
 
 # 轻量契约（Quick / Debug-Low）
 
+- 原始请求：<脱敏原句，保留授权边界>
+- 建议车道/风险：Quick / low
+- 停点覆盖：none
 目标：${f.goal}
 非目标：<不做什么>
 影响文件/符号：${f.impact}
@@ -361,7 +368,11 @@ ${upsertGateLine(emptyGateBlock(), "spec", {
 `;
 
 /** @param {{goal: string, requirement: string}} f */
-const quickSpec = (f) => `## ADDED Requirements
+const quickSpec = (f) => `## Purpose
+
+<新能力目的，至少 50 字符；已有能力删掉本节>
+
+## ADDED Requirements
 
 ### Requirement: ${f.requirement}
 
@@ -378,7 +389,7 @@ const quickTasks = (f) => `# ${f.changeId}：实施任务清单
 
 ## 执行规则
 - 权威状态源：${f.anchor}
-- 风险/闸门：Quick / low；实施前须用户明确批准轻量契约
+- 风险/闸门：Quick / low；按 authorization-and-stops.md 核对授权依据
 - 禁止范围：<同契约>
 - 必须执行的最终验证：<命令>
 
@@ -412,6 +423,7 @@ const quickTasks = (f) => `# ${f.changeId}：实施任务清单
  * @param {{changeDir: string, capability: string, goal: string, impact: string, requirement: string | null, skipSpecs: boolean}} args
  */
 function cmdQuickPack(args) {
+  checkRedaction(args.goal, args.impact, args.requirement, args.capability);
   const changeDir = resolve(args.changeDir);
   const existing = existsSync(changeDir) ? readdirSync(changeDir) : [];
   const openspecOnly = existing.length === 0 || (existing.length === 1 && existing[0] === ".openspec.yaml");
@@ -457,8 +469,7 @@ function cmdQuickPack(args) {
   console.log(`scaffolded Quick change at ${changeDir}`);
   console.log(`artifact_revision (pre-edit): ${revision}`);
   console.log(
-    "next: fill the <placeholders>, run `openspec validate`, present the contract, and record " +
-      "the user go bound to the post-edit artifact_revision (re-run hash_change_artifacts.mjs)."
+    "next: fill the redacted contract and placeholders, run `openspec validate`, and record the applicable post-edit authority."
   );
   return 0;
 }
@@ -466,7 +477,8 @@ function cmdQuickPack(args) {
 /**
  * @param {{changeDir: string, init: boolean, gate: string | null, approvedBy: string | null,
  *          acceptedWarnings: string | null, note: string | null, notApplicable: string | null,
- *          approvedAt: string | null, expectedRevision: string | null}} args
+ *          approvedAt: string | null, expectedRevision: string | null, delegateImpl:boolean, fromDelegation:boolean,
+ *          basis:string|null, request:string|null}} args
  */
 function cmdRecordGate(args) {
   const changeDir = resolve(args.changeDir);
@@ -480,6 +492,17 @@ function cmdRecordGate(args) {
     return 2;
   }
   const text = readFileSync(proposalPath, "utf8");
+  checkRedaction(args.request, args.note, args.approvedBy, args.acceptedWarnings, args.notApplicable);
+  const byRequest = args.basis === "request";
+  const automatic = byRequest || args.fromDelegation;
+  if ((args.basis !== null && !["live","request"].includes(args.basis)) ||
+      (args.request !== null) !== byRequest || (args.fromDelegation && args.basis !== null) ||
+      (args.delegateImpl && (args.gate !== "spec" || args.notApplicable !== null)) ||
+      (automatic && (args.gate !== "impl" || args.approvedBy !== null || args.approvedAt !== null ||
+        args.notApplicable !== null || args.note !== null || args.acceptedWarnings !== null)) ||
+      (args.init && (args.gate || args.basis || args.fromDelegation || args.delegateImpl))) {
+    throw new Error("incompatible gate options");
+  }
   if (args.init) {
     const next = ensureGateBlock(text);
     if (next !== text) writeFileSync(proposalPath, next, "utf-8");
@@ -495,7 +518,7 @@ function cmdRecordGate(args) {
     return 3;
   }
   const kind = /** @type {"spec" | "impl"} */ (args.gate);
-  /** @type {{ status: "pending" | "n/a" | "approved", approvedBy: string | null, approvedAt: string | null, revision: string | null, acceptedWarnings: string[], note: string | null }} */
+  /** @type {import("./gate_record.mjs").Gate} */
   let gate;
   if (args.notApplicable !== null) {
     gate = {
@@ -507,7 +530,7 @@ function cmdRecordGate(args) {
       note: args.notApplicable,
     };
   } else {
-    if (!args.approvedBy) {
+    if (!automatic && !args.approvedBy?.trim()) {
       console.error("ERROR: record-gate requires --approved-by");
       return 2;
     }
@@ -521,16 +544,41 @@ function cmdRecordGate(args) {
       console.error("record-gate: restoring an approval requires its RFC3339 time and --expected-revision");
       return 2;
     }
+    if (kind === "impl" && !automatic) requireLiveScope(changeDir);
+    if (args.delegateImpl) allowDelegation(changeDir);
+    if (byRequest) allowRequest(changeDir,args.request);
+    if (automatic) {
+      const checked = checkChange(changeDir,{});
+      if (checked.errors.length) throw new Error(checked.errors.join(", "));
+    }
+    const delegated = args.fromDelegation ? delegation(changeDir) : null;
+    if (delegated) {
+      const draft = JSON.parse(readFileSync(join(changeDir,"handoff.json"),"utf8"));
+      const errors = validate(draft, "hard", {changeDir});
+      if (errors.length) throw new Error(errors.join(", "));
+    }
+    const recordedAt = nowRfc3339();
+    const approvedAt = delegated?.approvedAt ?? args.approvedAt ?? recordedAt;
+    if (Date.parse(approvedAt)>Date.parse(recordedAt)) throw new Error("future approval");
     gate = {
       status: "approved",
-      approvedBy: args.approvedBy,
-      approvedAt: args.approvedAt ?? nowRfc3339(),
+      approvedBy: delegated?.approvedBy ?? (byRequest ? "user" : args.approvedBy),
+      approvedAt, recordedAt,
+      basis: delegated ? "delegated" : byRequest ? "request" : "live",
+      ...(kind === "spec" ? {scopeRevision:hashChange(changeDir).scopeRevision, delegateImpl:args.delegateImpl} : {}),
       revision,
       acceptedWarnings: args.acceptedWarnings ? args.acceptedWarnings.split(",").filter((id) => id.length > 0) : [],
-      note: args.note,
+      note: byRequest ? args.request : args.note,
     };
   }
-  writeFileSync(proposalPath, upsertGateLine(text, kind, gate), "utf-8");
+  let next = upsertGateLine(text, kind, gate);
+  if (kind === "spec" && parseGateRecord(text).impl?.status === "approved" && next !== text) {
+    next = upsertGateLine(next, "impl", {status:"pending",approvedBy:null,approvedAt:null,revision:null,acceptedWarnings:[],note:null});
+  }
+  parseGateRecord(next);
+  if (readFileSync(proposalPath,"utf8") !== text || (gate.revision && hashChange(changeDir).revision !== gate.revision))
+    throw new Error("artifacts changed during gate check");
+  writeFileSync(proposalPath, next, "utf-8");
   const after = hashChange(changeDir).revision;
   if (gate.status === "approved" && after !== gate.revision) {
     console.error("ERROR: record-gate moved the artifact revision");
@@ -549,6 +597,7 @@ function cmdRecordGate(args) {
  *          requiredStateIds: string | null}} args
  */
 function cmdCloseOut(args) {
+  checkRedaction(args.reviewer,args.approvedBy,...args.evidence,...args.acceptedWarnings);
   const changeDir = resolve(args.changeDir);
   if (!isDir(changeDir)) {
     console.error(`ERROR: change dir does not exist: ${changeDir}`);
@@ -567,7 +616,7 @@ function cmdCloseOut(args) {
   }
   const currentRevision = hashChange(changeDir).revision;
   if (!impl || impl.status !== "approved" || normalizeRevision(impl.revision) !== normalizeRevision(currentRevision)) {
-    console.error("close-out blocked: implementation gate missing or stale — run record-gate after the user go");
+    console.error("close-out blocked: implementation gate missing or stale — reconcile the current authority before record-gate");
     return 1;
   }
 
@@ -654,7 +703,7 @@ function cmdCloseOut(args) {
   });
   const nextAction = args.nextAction ?? `openspec archive ${basename(changeDir)}`;
   handoff.next_action = nextAction;
-  handoff.stop_condition = "";
+  handoff.stop_condition = "S1: 验证已通过，归档另行授权";
   handoff.presentation.summary = "verified；归档移交 OpenSpec（本技能不执行 archive）";
   handoff.presentation.continue_prompt = nextAction;
 
@@ -718,6 +767,9 @@ commands:
       generate a delivery-handoff/v1 skeleton (stage: ${STAGES.join(" | ")})
   quick-pack --change-dir <dir> --capability <cap> --goal <text> --impact <text> [--requirement <text>] [--skip-specs]
       scaffold a Quick/Debug-Low lightweight change
+  worktree-revision --change-dir <dir> [--repo-root <repo>]
+  record-gate --change-dir <dir> --gate impl (--from-delegation | --basis request --request <redacted>)
+  record-gate --change-dir <dir> --gate spec --approved-by <who> --delegate-impl [--expected-revision <revision>]
   record-gate --change-dir <dir> (--init | --gate <spec|impl> (--approved-by <who> | --not-applicable <reason>) [--accepted-warnings <csv>] [--note <text>] [--expected-revision <revision>] [--approved-at <RFC3339>])
       write the proposal gate-record block without moving artifact_revision
   close-out --change-dir <dir> --review-status <pass|warn> [--review-mode <independent|self_fresh_context>] [--reviewer <id>]
@@ -792,6 +844,12 @@ function main() {
     });
   }
 
+  if (command === "worktree-revision") {
+    const {opts,error} = parseOptions(rest,{"--change-dir":"dir","--repo-root":"root"});
+    if (error || !opts.dir) throw new Error(error ?? "missing change dir");
+    console.log(worktreeRevision(opts.dir,opts.root ?? deriveRepoRootFromChangeDir(opts.dir)));
+    return 0;
+  }
   if (command === "record-gate") {
     const { opts, error } = parseOptions(
       rest,
@@ -805,9 +863,13 @@ function main() {
         "--expected-revision": "expectedRevision",
         "--approved-at": "approvedAt",
         "--init": "init",
+        "--delegate-impl":"delegateImpl",
+        "--from-delegation":"fromDelegation",
+        "--basis":"basis",
+        "--request":"request",
       },
       new Set(),
-      new Set(["init"])
+      new Set(["init","delegateImpl","fromDelegation"])
     );
     if (error) {
       console.error(`ERROR: ${error}`);
@@ -820,6 +882,10 @@ function main() {
     return cmdRecordGate({
       changeDir: opts.changeDir,
       init: opts.init === true,
+      delegateImpl: opts.delegateImpl === true,
+      fromDelegation: opts.fromDelegation === true,
+      basis: opts.basis ?? null,
+      request: opts.request ?? null,
       gate: opts.gate ?? null,
       approvedBy: opts.approvedBy ?? null,
       acceptedWarnings: opts.acceptedWarnings ?? null,
@@ -910,5 +976,6 @@ if (
   pathToFileURL(realpathSync(resolve(process.argv[1]))).href.toLowerCase() ===
     pathToFileURL(realpathSync(fileURLToPath(import.meta.url))).href.toLowerCase()
 ) {
-  process.exit(main());
+  try { process.exit(main()); }
+  catch (error) { console.error("blocked:", error instanceof Error ? error.message : "invalid gate"); process.exit(1); }
 }

@@ -18,6 +18,7 @@
  *   12. test_revision_stability.mjs
  *   13. test_scaffold_quick_and_gate.mjs
  *   14. test_openspec_alignment.mjs
+ *   15. test_authorization.mjs
  *
  * Consumer playbook suite (only with --with-consumers, and only when found):
  *   docs/tests/run_all.mjs
@@ -56,6 +57,7 @@ const SUITES = [
   join(TESTS_DIR, "test_revision_stability.mjs"),
   join(TESTS_DIR, "test_scaffold_quick_and_gate.mjs"),
   join(TESTS_DIR, "test_openspec_alignment.mjs"),
+  join(TESTS_DIR, "test_authorization.mjs"),
   ...(WITH_CONSUMERS && DOCS_SUITE ? [DOCS_SUITE] : []),
 ];
 

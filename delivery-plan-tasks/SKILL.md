@@ -5,10 +5,10 @@ description: >-
   (tasks.md), readiness reviews, and implementation gates for approved
   Standard/High or Debug-Medium/High requirements after delivery-frame-spec.
   Use for 技术设计, 写技术方案, 任务拆解, 纵向切片, 实现就绪审查, 实现闸门. Does not
-  implement code; hands off to delivery-execute-verify after explicit user go.
+  implement code. Continue to delivery-execute-verify when authorized.
 metadata:
   author: zyjhandsome
-  version: "1.6.3"
+  version: "1.7.0"
   category: delivery
 ---
 
@@ -20,13 +20,13 @@ Shared family protocol: `../delivery-frame-spec/references/family-contract.md`. 
 
 | When | Read |
 |---|---|
-| Always | This file; `../delivery-frame-spec/references/family-contract.md` |
+| Always | This file; `../delivery-frame-spec/references/authorization-and-stops.md`; `../delivery-frame-spec/references/family-contract.md` |
 | Before asking | `../delivery-frame-spec/references/batch-clarification.md` |
 | Writing plan/tasks | `references/plan-template.md`, `references/tasks-template.md` |
 | Before readiness/gate | `references/readiness-review.md` + `../delivery-execute-verify/references/artifact-gate-checks.md` (G1–G3, G8, G5) |
 | OpenSpec ops | `../delivery-frame-spec/references/openspec-adapter.md` |
 | Before handoff | handoff-contract + handoff-template (Plan); prefer `delivery_scaffold.mjs new-handoff` |
-| Superpowers missing | `../delivery-frame-spec/references/method-discipline-inline.md` |
+| Method layer (always) | `../delivery-frame-spec/references/method-discipline-inline.md` |
 | Skip by default | explore SKILL; execute body until transition; structured-presentation-adapter |
 
 ## Iron Rules
@@ -34,19 +34,9 @@ Shared family protocol: `../delivery-frame-spec/references/family-contract.md`. 
 1. Do not implement. Any blocking readiness finding (阻塞项) blocks handoff and the implementation gate.
 2. OpenSpec `design.md` / `tasks.md` (per the active schema's slots) are the only plan/tasks truth — no parallel Markdown copies.
 3. Vertical behavior slices with real paths/symbols and falsifiable validation; no horizontal “all types → all backend → tests last.”
-4. Implementation go = **one** user ask (High: same ask + cost/risk/rollback summary; five facets Agent-internal).
-5. Stage end: emit one complete `delivery-handoff/v1` object (including blocked/end states), validate, persist. Only after the gate permits transition, follow the chain relay rule (`family-contract.md` section 1), including 会话停点覆盖: if the caller required this session to end after the current stage, persist the handoff and stop; otherwise, if the host can load skill files directly (e.g. Claude Code / Cursor), read `delivery-execute-verify/SKILL.md` and continue in the same session; only when the host cannot, tell the user「请使用 delivery-execute-verify」.
-6. Hard prerequisites: **OpenSpec** + **Codebase Memory MCP**. Superpowers is soft (prefer when loaded; else `method-discipline-inline.md`). On hard-prerequisite runtime failure stop and report per `family-contract.md` — no degraded planning mode.
-
-### Runtime failure report (Chinese, fixed 3 lines)
-
-When a **hard** prerequisite fails at runtime, tell the user exactly:
-
-```text
-缺什么：<memory|openspec 的具体异常枚举或错误摘要>
-能否降级：否（硬前提）；必须恢复后继续
-下一步请你：<例如：恢复 OpenSpec 后再写 design/tasks / 修复 Memory 索引后回复继续>
-```
+4. Reuse valid authority. Follow `authorization-and-stops.md` and `references/readiness-review.md` for delegated reissue or a separate implementation decision.
+5. Validate and persist the formal handoff. Respect 会话停点覆盖, 逐闸门确认 and the chosen endpoint. Otherwise load Execute and continue in this session.
+6. Resolve required capabilities per `family-contract.md` section 2. Apply the shared method boundary even when Superpowers is loaded.
 
 ## Overview
 
@@ -54,19 +44,19 @@ Turn an approved requirement into one trustworthy technical plan and executable 
 
 ## Input Contract
 
-Require: a compatible `delivery-handoff/v1` snapshot whose `source_revision` matches current state (from chat, or from the change's persisted `handoff.json` in a new session); approved brief/spec; route/risk and specification-gate record; current code facts; the unique state source; known validation capability.
+For plan-only requests deliver to S5 in chat unless writing is authorized. For formal planning recover the current change, check scope revision, spec approval, risk, code evidence and verification capability. Rebuild stale snapshots per the family contract.
 
-If the spec has blocking ambiguity, code facts are stale, or planning would change approved behavior, return to `delivery-frame-spec`. When Execute returned here with an `alignment_backflow` packet, complete the three-item re-entry consume check (`handoff-contract.md` §7) before continuing.
+Resolve stale facts below. Send behavior ambiguity or scope changes back to Frame. Consume `alignment_backflow` per `handoff-contract.md` section 7.
 
 ## Capability roles
 
 - **Codebase Memory MCP — path and impact verification.** Verify real integration points and symbols, callers and shared boundaries, tests and regression surface, and whether facts survived a rebase/refactor. Never invent a path from naming conventions. Index freshness rule: `family-contract.md` §5.
 - **OpenSpec — the only artifact backend.** Resolve `inspect_change`, `continue_artifacts`, `validate_structure`. Recover the active change; check other active changes for overlap; generate/update design and tasks via `continue_artifacts`; run `validate_structure` where supported; keep requirement/scenario traceability.
-- **Superpowers / inline — planning-quality inputs only (soft).** Prefer Superpowers `writing-plans` / parallel-planning methods when loaded; otherwise follow `method-discipline-inline.md`. Actual dispatch and worktrees belong to `delivery-execute-verify`.
+- Borrow planning methods only within `method-discipline-inline.md`.
 
 ## Refresh Facts Before Planning
 
-Re-check paths/symbols when the branch/rebase changed since the brief, target files are missing/renamed, dependencies or architecture changed, or impact evidence is older than the current head. Update the brief's **Code Facts** block (Chinese heading `代码事实`, including `证据表`); do not invent a second fact document. Missing integration points are blockers, not placeholders.
+Check missing paths, branch/rebase, dependency, architecture and impact changes. Freeze approved proposal and specs. Record refreshed facts, paths, evidence and implications in `design.md`. Missing integration points require investigation. Route material differences to Frame.
 
 ## Design Process
 
@@ -91,7 +81,7 @@ For a Medium change that is single-module, touches no red-line surface, and has 
 
 | Class | Action |
 |---|---|
-| Evidence-findable fact | Inspect code/tests/config/artifacts; update Code Facts; do not ask |
+| Evidence-findable fact | Investigate and record in design.md |
 | Agent-owned implementation detail | If inside approved behavior, low-risk, reversible, not material to user constraints: decide with evidence, record rationale in `design.md` |
 | Spec-affecting product decision | Changes behavior/scope/acceptance/product risk/irreversible product boundary → return to `delivery-frame-spec` |
 | User-required technical decision | Materially changes cost/deployment, migration/compatibility, rollback/operations, security posture, an irreversible technical choice, or an explicit user constraint → record in the Technical Decision Inventory and ask |
@@ -114,7 +104,7 @@ Directional: brief/spec change invalidates plan, tasks, readiness, gate, affecte
 
 ## Readiness Review
 
-First run `../delivery-execute-verify/references/artifact-gate-checks.md` items G1–G3, **G8**, and G5 when Medium/High; any FAIL is a 阻塞项. G8 (active-change path overlap): list other active changes, collect this change's allowed paths from `tasks.md`/design, compare with theirs; any overlap is a 阻塞项 unless the user explicitly accepts sequencing risk in the gate summary (`accepted_warning_ids`).
+Run G1–G3 and G8 before approval and check the specification part of G5. Recheck G5 after recording implementation authority. Compare all active changes and allowed paths/symbols. Isolate or coordinate collisions. Overlap disallows delegation.
 
 Findings use Chinese labels (`references/readiness-review.md`): **阻塞项** / **警告项** / **建议项** (machine mapping CRITICAL/WARNING/SUGGESTION when a backend requires enums).
 
@@ -129,13 +119,9 @@ strategy remains in Plan.
 
 ## Implementation Gate
 
-Every route requires an explicit user go before implementation; artifact completeness alone never authorizes it.
+Check fresh readiness before reusing an implementation gate. If the request ends at planning, report S5. For delegation, follow `references/readiness-review.md`, persist the reviewed non-transition Plan snapshot, then run `record-gate --gate impl --from-delegation`. If successful project the returned authority into the Plan handoff and proceed without an extra ask. Never copy a Frame approval directly.
 
-- Quick: contract go usually recorded in `delivery-frame-spec`; this skill is usually skipped.
-- Medium: no blocking finding; warnings resolved or explicitly listed in the visible go summary; single go ask.
-- High: same single go ask, plus a short cost/risk/rollback summary; Agent **internally** verifies design/tasks/rollback/security/validation and records that checklist in the state source. Never a facet-by-facet user quiz.
-
-Ask shape and options (`建议：开始实施` / `先不实施` / `有修改（说明）`): `batch-clarification.md` **Gate ask shape**. Persist the go with `record-gate --gate impl` per `handoff-contract.md` section 4, including accepted warnings and the High review note when applicable. Any artifact revision change invalidates the gate. A go accepts only warnings explicitly shown in the summary; hidden or newly discovered warnings invalidate it. If any internal High facet or user-required decision fails readiness, do not ask for go — fix artifacts first.
+On failure, repair stale material, isolate conflicts or resolve warnings, repeat readiness and re-evaluate authority. Use `authorization-and-stops.md` for a required live decision (including High, scope-only and overrides). Run the internal High design/tasks/rollback/security/validation checklist and record it in design.md before asking. Show costs, risks, rollback and every warning needing explicit acceptance. Record live approval via `record-gate --gate impl` per `handoff-contract.md` section 4.
 
 ## Handoff
 

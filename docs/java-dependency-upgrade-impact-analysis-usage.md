@@ -98,6 +98,8 @@ Agent 体检环境 → 锁定有效版本与目标可达性 → 按处置阶梯 
 
 ## 5. 与 delivery-* 联用
 
+联用默认传递「逐闸门确认」，在 proposal 的停点覆盖字段写入该信号，并由 Plan 与 Execute 复核。默认 Standard，规格确认只进入设计，禁止用委托实施替代显式 go。风险升至 High 时仍保留两闸。
+
 如何把 **分析-only** 的 Java 升级 Skill 挂到 `delivery-*` 脊柱上。  
 **Skill 本身不写 OpenSpec/delivery 状态机**；状态只在 OpenSpec change 中。
 
@@ -191,7 +193,7 @@ Skill 终点 = 确认队列清空（零 `ready`）+ 决策落盘 + `analysis_sta
 
 - 一个分析批 / 确认波 ≈ **一层权威 × 一条 Boot 线 × 一个构建变体 × 一个有界范围**（必要时再加 `decision_domain`）；一个 OpenSpec change 可承载该批，但勿把 JDK+Boot+业务库塞进同一批。  
 - Quick：仅 direct + PATCH + 非 BOM/非安全/非降级（极少）。  
-- Standard：默认。  
+- Standard 默认启用「逐闸门确认」。
 - High：BOM/Netty/Security/降级/跨线/核心路径/排除/替换组件。  
 - **处置阶梯**（`treatment-ladder.md`）先于版本钉扎：  
   - Direct：`remove`（unused）→ `upgrade-self` / `upgrade-owner` → `replace-component`  
@@ -277,7 +279,7 @@ Skill 已内置处置阶梯、owner-first、确认队列、拆批、路径解析
 **A + frame（精确表，推荐）**
 
 ```text
-按 delivery-frame-spec 为本批 Java 依赖升级定框（创建或恢复 OpenSpec change）。
+逐闸门确认。按 delivery-frame-spec 为本批 Java 依赖升级定框（创建或恢复 OpenSpec change）。
 再用 java-dependency-upgrade-impact-analysis 做 Stage A 分析（只出决策包，不改代码）。
 项目：<仓库路径>
 
@@ -287,7 +289,7 @@ Skill 已内置处置阶梯、owner-first、确认队列、拆批、路径解析
 **A + frame（整仓巡检）**
 
 ```text
-按 delivery-frame-spec 定框；用 java-dependency-upgrade-impact-analysis 对 <仓库路径> 做依赖升级巡检，先给候选清单并问我选批，再对选定批出决策包（不改代码）。
+逐闸门确认。按 delivery-frame-spec 定框；用 java-dependency-upgrade-impact-analysis 对 <仓库路径> 做依赖升级巡检，先给候选清单并问我选批，再对选定批出决策包（不改代码）。
 ```
 
 **仅 A（已有 change / 只要分析）**

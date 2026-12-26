@@ -4,7 +4,7 @@ Cursor Agent Skills 集合。按用途分类如下。
 
 ## 交付流水线
 
-四个 skill 按阶段串联（探索可选）；共享契约与脚本集中在 `delivery-frame-spec/`（四 skill 原子安装）。家族版本见 `delivery-frame-spec/references/family-contract.md`（当前 `delivery-family/1.6`）。
+默认从 `delivery-frame-spec` 发起，按需探索、对齐、设计和验证，也可单独指定阶段。四个技能原子安装，当前 `delivery-family/1.7`。详见[授权与停点](./delivery-frame-spec/references/authorization-and-stops.md)。
 
 ```
 delivery-explore  →  delivery-frame-spec  →  delivery-plan-tasks  →  delivery-execute-verify
@@ -18,8 +18,8 @@ delivery-explore  →  delivery-frame-spec  →  delivery-plan-tasks  →  deliv
 | [delivery-plan-tasks](./delivery-plan-tasks/SKILL.md) | 交付规划：design / tasks / 实现闸门（不实现） |
 | [delivery-execute-verify](./delivery-execute-verify/SKILL.md) | 交付实施与验证：按任务实现、调试、新鲜证据验收 |
 
-归档仍交给 OpenSpec（`/opsx-archive` / `openspec-archive-change`），不在 execute 技能内完成。  
-**现行自检：** `node delivery-frame-spec/tests/run_all.mjs`（`delivery-execute-verify/tests/legacy/` 仅为历史 prompt 对照，非验收）。
+默认交付到工作区验证通过。归档须单独授权，由 OpenSpec 执行。
+**现行自检**运行 `node delivery-frame-spec/tests/run_all.mjs`，调用方加 `--with-consumers`。
 
 ## 依赖升级影响分析
 
@@ -285,7 +285,8 @@ delivery-frame-spec/                    # 家族枢纽（共享 references + scr
 │   ├── handoff-contract.md
 │   ├── handoff-template.md             # 四阶段共用
 │   ├── batch-clarification.md
-│   ├── method-discipline-inline.md     # Superpowers 软依赖回退
+│   ├── authorization-and-stops.md
+│   ├── method-discipline-inline.md     # 方法边界与恢复
 │   ├── openspec-adapter.md
 │   ├── routing-and-gates.md
 │   ├── brief-template.md
@@ -294,6 +295,8 @@ delivery-frame-spec/                    # 家族枢纽（共享 references + scr
 │   └── …
 ├── scripts/
 │   ├── validate_handoff.mjs
+│   ├── authorization.mjs
+│   ├── gate_record.mjs
 │   ├── delivery_scaffold.mjs
 │   └── hash_change_artifacts.mjs
 └── tests/
@@ -318,7 +321,8 @@ delivery-execute-verify/
 │   └── validate_delivery_change.mjs
 └── tests/
     ├── test_template_anchor_consistency.mjs
-    └── legacy/                         # 非现行验收
+    ├── test_task_gate.mjs
+    └── test_visual_gate.mjs
 
 frontend-dependency-upgrade-impact-analysis/
 ├── SKILL.md              # 技能加载器（边界、工作流、报告闸门）

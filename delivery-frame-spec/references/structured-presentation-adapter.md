@@ -82,6 +82,7 @@ presentation:
 | Superpowers | `loaded` | `ready` | 所需能力已加载 |
 | Superpowers | `partial(<missing>)` | `limited` | 部分能力缺失；保留 detail |
 | Superpowers | `missing` | `unavailable` | 未加载 |
+| Superpowers | `inline` | `limited` | 按内联方法纪律执行 |
 
 首选结构同时保留原值，避免 UI 状态丢失语义：
 
@@ -106,7 +107,7 @@ presentation:
 ```json
 {
   "type": "delivery-handoff",
-  "familyVersion": "delivery-family/1.6",
+  "familyVersion": "delivery-family/1.7",
   "handoffId": "<canonical handoff_id>",
   "from": "<stage>",
   "to": "<next_skill-or-next_action-or-end>",
@@ -121,7 +122,7 @@ presentation:
   "capabilityDetails": {
     "memory": "ok|stale-index|down",
     "openspec": "initialized|cli-only|unavailable",
-    "superpowers": "loaded|partial(<missing>)|missing"
+    "superpowers": "loaded|partial(<missing>)|missing|inline"
   },
   "stateSource": { "label": "<label>", "anchor": null },
   "sourceRevision": { "repoHead": null, "artifactRevision": null, "stateObservedAt": "<RFC3339>" },
@@ -140,7 +141,7 @@ presentation:
 | Memory `stale-index` | `stale` | `memoryStale: true`，允许旧 UI 显示刷新索引动作 |
 | Memory `down` | `unknown` | `memoryStale: false`；必须在 `capabilityDetails.memory` 保留 `down` |
 | OpenSpec `initialized` / `cli-only` / `unavailable` | `fresh` / `stale` / `unknown` | `capabilityDetails.openspec` 保留原值 |
-| Superpowers `loaded` / `partial(...)` / `missing` | `fresh` / `stale` / `unknown` | `capabilityDetails.superpowers` 保留原值 |
+| Superpowers `loaded` / `partial(...)` / `missing` / `inline` | `fresh` / `stale` / `unknown` / `unknown` | `capabilityDetails.superpowers` 保留原值 |
 
 旧 renderer 若只接受 `ship | ship_with_warnings | block`，不要把 readiness、verification 或 code review 的 `pass` 投影成 `ship`；这会产生发布授权歧义。该 review 改用 Markdown。Execute 未经 OpenSpec archive 时，旧 handoff 的 `to` 只能指向 archive 动作，禁止写 `closed` 或预计 archive 路径。
 
@@ -223,7 +224,7 @@ Explore 尚无正式 change 时 `changeId` 为 null；不得为展示创建 chan
 ```json
 {
   "schemaVersion": "delivery-ui/v1",
-  "familyVersion": "delivery-family/1.6",
+  "familyVersion": "delivery-family/1.7",
   "type": "delivery-handoff",
   "handoffId": "<canonical handoff_id>",
   "generatedAt": "<canonical generated_at>",
@@ -235,7 +236,7 @@ Explore 尚无正式 change 时 `changeId` 为 null；不得为展示创建 chan
   "capabilities": {
     "memory": { "source": "ok|stale-index|down", "view": "fresh|stale|unavailable|unknown" },
     "openspec": { "source": "initialized|cli-only|unavailable", "view": "ready|limited|unavailable|unknown" },
-    "superpowers": { "source": "loaded|partial(<missing>)|missing", "view": "ready|limited|unavailable|unknown" }
+    "superpowers": { "source": "loaded|partial(<missing>)|missing|inline", "view": "ready|limited|unavailable|unknown" }
   },
   "stateSource": { "label": "<label>", "anchor": "<path-or-null>" },
   "sourceRevision": { "repoHead": null, "artifactRevision": null, "stateObservedAt": "<RFC3339>" },

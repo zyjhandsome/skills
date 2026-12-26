@@ -21,6 +21,8 @@ const SKILLS_ROOT = resolve(TESTS_DIR, "..", "..");
 const FAMILY = ["delivery-explore", "delivery-frame-spec", "delivery-plan-tasks", "delivery-execute-verify"];
 const REQUIRED_SHARED = [
   "delivery-frame-spec/references/family-contract.md",
+  "delivery-frame-spec/references/authorization-and-stops.md",
+  "delivery-frame-spec/scripts/authorization.mjs",
   "delivery-frame-spec/references/handoff-contract.md",
   "delivery-frame-spec/references/handoff-template.md",
   "delivery-frame-spec/references/batch-clarification.md",
@@ -112,6 +114,14 @@ function main() {
     }
   }
 
+  if (existsSync(join(SKILLS_ROOT, "delivery-execute-verify/tests/legacy"))) errors.push("legacy tests remain");
+  for (const skill of FAMILY) {
+    const doc = readFileSync(join(SKILLS_ROOT, skill, "SKILL.md"), "utf8");
+    if (doc.length > 19000) errors.push("SKILL.md too long: " + skill + " " + doc.length);
+    if (!doc.includes("authorization-and-stops.md") || !doc.includes("| Method layer (always) |") ||
+        /prefer[^.\n]{0,80}when loaded/i.test(doc)) errors.push("missing shared method or authorization boundary: " + skill);
+  }
+
   for (const doc of scanFiles()) {
     const base = dirname(doc);
     const text = readFileSync(doc, "utf-8");
@@ -148,12 +158,17 @@ function main() {
     errors.push("family-contract.md declares no family_version");
   } else {
     const current = authoritative[1];
+    for (const skill of FAMILY) {
+      const doc = readFileSync(join(SKILLS_ROOT,skill,"SKILL.md"),"utf8");
+      const version = doc.match(/^  version: "(\d+\.\d+)\.\d+"\r?$/m)?.[1];
+      if (version !== current) errors.push("metadata version drift in " + skill);
+    }
     const currentClaim = /当前\s+`delivery-family\/(\d+\.\d+)`/g;
     for (const skill of FAMILY) {
       for (const path of walk(join(SKILLS_ROOT, skill))) {
-        if (![".md", ".mjs", ".json"].includes(extname(path))) continue;
+        if (![".md", ".mjs", ".json", ".yaml"].includes(extname(path))) continue;
         const relPath = relative(SKILLS_ROOT, path);
-        if (resolve(path) === resolve(AUTHORITY) || relPath.split(/[\\/]/).includes("tests")) {
+        if (relPath.split(/[\\/]/).includes("tests")) {
           continue; // tests may pin historical versions with banners
         }
         const text = readFileSync(path, "utf-8");
@@ -164,9 +179,9 @@ function main() {
         }
         for (const versionMatch of text.matchAll(VERSION_RE)) {
           const version = versionMatch[1];
-          if (version.split(".")[0] !== current.split(".")[0]) {
+          if (version !== current) {
             errors.push(
-              `family_version major drift in ${relPath}: ${version} vs authoritative ${current}`
+              `family_version drift in ${relPath}: ${version} vs authoritative ${current}`
             );
           }
         }
@@ -178,7 +193,7 @@ function main() {
     for (const error of errors) console.error(`ERROR: ${error}`);
     return 1;
   }
-  console.log("PASS: family references, atomic-install set, and version majors are consistent");
+  console.log("PASS: family references, atomic-install set, and versions are consistent");
   return 0;
 }
 

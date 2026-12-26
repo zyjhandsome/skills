@@ -1,8 +1,4 @@
 interface:
   display_name: "Delivery Execute Verify"
   short_description: "Implement approved tasks with TDD and fresh verification"
-  default_prompt: >
-    Use $delivery-execute-verify for approved implementation and verification.
-    Follow tasks.md test-first, preserve backflow semantics, run the applicable
-    G1–G9 checks freshly before any verified claim, and never archive or mutate
-    git without the separate authority required by the family contract.
+  default_prompt: "Use $delivery-execute-verify to apply Direct when eligible or verify current formal authority, implement within scope and report fresh checks, review and outstanding risks."

@@ -280,9 +280,7 @@ digest 变没变——同批替换框架与构建链时 digest 必然变。「di
 「裸装解析到哪个 major」与「该读哪份迁移文档」是两件事，不得互相替代。
 
 visual=required 时 G9 用 delivery-visual-evidence/v1，目录 G9_ROOT。
-外部分析视觉字段只允许引用 G9 白名单：baseline_state_ids、identity_route、
-identity_marker、comparison_boundary、style_closure_status、color_metrics、
-typography_metrics、icon_identity、table_metrics、rollback_fixture。
+领域视觉证据可在 handoff 的 external_artifacts 中用路径加 digest 引用，不能替代 Delivery G9。将本剧本必测状态 ID 通过 --required-state-ids 传给 G9 校验器。
 
 仓内 verified 仅 Wave 5 在独立功能验证通过后才能声称，条件清单在 Wave 5 块里。
 Wave 2–4 只需知道：本波不得声称它，也不得把 Delivery verified 说成它。
@@ -446,7 +444,7 @@ required 时基线须在改 vue/依赖之前捕获；G9 目录 G9_ROOT。
 视觉验收为 required 时，本升级剧本要求 required_visual_states 至少覆盖 5 个唯一状态。
 Frame 在规格批准前核对清单，补足分析包遗漏的状态并写入 spec。
 Plan 在视觉验证矩阵中将每个已批准状态标为 required_for_verified=yes。
-Delivery G9 按矩阵中的 ID、route 和 state 逐项核验证据。
+通过 --required-state-ids 传递本剧本必测状态，Delivery G9 按矩阵中的 ID、route 和 state 逐项核验证据。
 
 required 时已批准 spec 还须同时写明下列四项，缺一不得通过规格闸门。它们定义 G9
 的判据本身，留到执行期再定等于让 Wave 4 单方定义验收标准：

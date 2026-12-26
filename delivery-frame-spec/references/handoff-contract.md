@@ -16,7 +16,7 @@
 ## 1. 权威边界
 
 - 使用 `schema_version: delivery-handoff/v1` 和 `type: delivery-handoff`。
-- `family_version` 以 `family-contract.md` 为权威（当前 `delivery-family/1.6`）；major 不受支持时停止自动链式转换。
+- `family_version` 以 `family-contract.md` 为权威（当前 `delivery-family/1.7`）；major 不受支持时停止自动链式转换。
 - 保持本契约的 snake_case 键和内部能力枚举；不要把 UI 的 camelCase 或兼容枚举写回本对象。
 - **前向兼容扩展位：** 顶层附加信息使用 `x_` 前缀键；校验器忽略 `x_*`。`x_*` 不得承载权威状态、批准或任务完成事实。`stage_payload` 允许阶段专属附加字段，无需前缀。
 - 只写已有事实。未知值使用 `null`、空数组或明确的 `unknown`。
@@ -28,7 +28,7 @@
 ```json
 {
   "schema_version": "delivery-handoff/v1",
-  "family_version": "delivery-family/1.6",
+  "family_version": "delivery-family/1.7",
   "type": "delivery-handoff",
   "handoff_id": "<唯一 id>",
   "previous_handoff_id": null,
@@ -89,16 +89,16 @@
 
 - `handoff_id`：本次交付内唯一（建议 `<change-id>-<stage>-<序号>`）。`previous_handoff_id`（可选，可 `null`）：指向本次交付链中上一个 handoff，含回流；家族首个 handoff 为 `null`。
 - `state_source.kind`：Explore 恒为 `none`；正式 OpenSpec change 使用 `openspec_change` 并填写真实 `anchor`。
-- `source_revision`：记录生成时观测到的 repo HEAD、权威工件修订和时间。`artifact_revision` 优先使用 OpenSpec 原生 revision；否则运行 `../scripts/hash_change_artifacts.mjs`（算法 v2 将规格、设计、任务、提案和 `.openspec.yaml` 纳入修订，规范化换行并忽略任务勾选及提案的闸门记录块）。不得用时间戳或聊天轮次冒充修订。
-- `capability_snapshot`：阶段转换时硬前提须标称（`memory: ok`、`openspec: initialized`；见 `family-contract.md` 第 2 节）。`superpowers` 为软依赖（`loaded`/`missing`/`inline`/`partial(...)`），单独不阻断转换。硬前提非标称时不得携带阶段转换。
+- `source_revision` 记录 HEAD、实际观测时间和 `artifact_revision`。运行 `node <frame>/scripts/hash_change_artifacts.mjs <change> --json`。`revision_algo: 2` 的完整修订覆盖 `.openspec.yaml`、`proposal.md`、`specs/**/*.md`、`design.md` 与 `tasks.md`。忽略 BOM、换行差异、任务打勾与 `<!-- delivery:gate-record:start -->` 到 `<!-- delivery:gate-record:end -->` 之间的提案闸门块。`scope_revision` 仅去掉设计、任务两项，不能代替完整实施修订。旧快照可校验，修订不可证实就重核权威事实。
+- `capability_snapshot` 填实际观测。正式转换要求 OpenSpec initialized，优先 Memory ok。项目允许等效取证时在 `capability_bindings.memory.equivalent` 记录 `source`、`permission`、`evidence`（非空路径或命令依据数组）及 `verified: true`，保留真实 Memory 状态。未核实不得转换。
 - `capability_bindings`：形状见 `family-contract.md`；记录实际解析结果。
 - `gate_status.status`：Explore 可用 `n/a`；未放行用 `pending`/`block`；有已公开且允许继续的警告用 `warn`；完全通过用 `pass`。
 - `gate_status.binds_to_revision`：任何批准必须绑定当前 `artifact_revision`；无正式批准时保持 `null`。`accepted_warning_ids` 只列用户在可见 gate 摘要中明确接受的 warning id。
-- 可选扩展 `gate_status.approval_mode`: `live` | `harness`（测试剧本代答，须在 `summary` 标明）；缺省视为 `live`。
+- `gate_status.approval_mode` 可为 `live`（旧记录默认）、`harness`（仅测试剧本，摘要注明）、`request` 或 `delegated`。后两者要求 `stage_payload.risk` 分别为 `low` 和 `medium`，委托只能 pass。收口审查与实施批准分开，Execute 在 `implementation_gate` 投影实施依据、批准人、时间与完整修订。
 - `next_skill` / `next_action`：**最多一个非 `null`（互斥）**。前三阶段成功转换只用 `next_skill`；Execute 只用 `next_action`；结束且无下一动作时两者皆 `null`。禁止把自然语言「下一步说明」塞进另一字段。
 - `evidence_mode` 恒为 `full`（无降级取证模式）。
 - `required_inputs` 和所有 `evidence` 字段必须是数组；空时用 `[]`。
-- `stop_condition` 写当前真实停止条件；已允许转换时可为空字符串。
+- `stop_condition` 按 `authorization-and-stops.md` 写 S1–S5 和实际原因。无停点时留空。
 - `stage_payload` 只放阶段专属字段。
 - 消费端先比较当前 repo/artifact revision；不一致时 handoff 视为 stale，从 OpenSpec 恢复状态并重跑受影响 gate，不得沿用旧批准。
 
@@ -107,7 +107,7 @@
 handoff 只存在于聊天时无法跨会话续跑。规则：
 
 - **每次 emit 并通过校验后，把同一 JSON 落盘**到活跃 change 下的受管附件位：`openspec/changes/<id>/handoff.json`（覆盖写，只保留最新一份；历史链靠 `previous_handoff_id` 与 git 历史追溯）。
-- Explore 无 change 时不写入 `openspec/changes/`。默认把已校验交接留在对话中：同会话由 Frame 直接消费；会话停点且 `next_skill` 为 `delivery-frame-spec` 时，下一会话凭该交接进入 Frame。`next_skill: null` 是建议结束或前置阻塞，不是待续的 Frame 交接。只有用户点名的临时路径可以另存副本。交接不在下一会话上下文中时，重新探索的成本可接受。
+- Explore、只读和 Direct 无正式落盘。短探索直接复用上下文，跨会话摘要和恢复见 `family-contract.md` 第 1 节。若工具条件尚未满足正式转换，由 Frame 在会话中接收脱敏事实并按授权准备，不伪造 next 或工具状态。
 - 落盘文件是**快照缓存**，不是第二状态源：消费端仍须先做 revision 比对；不一致以 OpenSpec 工件为准并重跑受影响 gate。
 - 新会话进入 plan/execute 且聊天中无 handoff 时：读 `handoff.json` → 校验 → revision 比对 → 通过则继续，否则按 stale 恢复流程。
 
@@ -119,9 +119,18 @@ Frame 和 Plan 共用 `delivery_scaffold.mjs record-gate`。向用户展示范�
 node <frame>/scripts/delivery_scaffold.mjs record-gate --change-dir <change> --gate spec --approved-by <批准人> --expected-revision <展示时的修订>
 ```
 
-Standard / High 的 Frame 写 `spec`，Plan 写 `impl`；Quick / Debug-Low 的契约 go 写 `impl`。有已接受警告时加 `--accepted-warnings <id,id>`，附加约束用 `--note <内容>`。命令记录批准时间和绑定修订，handoff 引用同一记录。只建档时保持待批准。
+在规格闸门后冻结需求正文与 specs。按 `authorization-and-stops.md` 选择以下命令，均指定 `--change-dir <change>`。脚本把依据、记录时间追加在备注后，规格另存委托标志和范围修订。对 live 警告仅用 `--accepted-warnings <id,id>` 记录已明示接受的项。脱敏限制写 `--note`，不可含换行或竖线。
 
-续接在途 change 时先读 `proposal.md`、已落盘的 `handoff.json` 和当前修订。已有匹配的实现批准可直接使用。`close-out` 默认从本 change 的有效 `handoff.json` 继承上一份交接 ID。旧提案只有文字记录时，核对 change 路径、批准阶段、批准人、时间、修订、约束和已接受警告。运行 `record-gate --change-dir <change> --init` 创建空块；原批准可证明覆盖相同当前修订时，用上述命令加 `--approved-at <原 RFC3339 时间>` 恢复，保留原警告与约束。旧算法或原生修订无法与当前已批准工件核对时，展示差异并重新取得相应批准。空块本身只表示待批准。若恢复的是已标 `verified` 的快照，先用当前 `verification.md` 及适用的视觉报告重新运行收口校验，再移交归档；任务勾选和验证报告的更新不会改变范围修订。
+```text
+record-gate --gate spec --approved-by <人> --expected-revision <已展示修订> --delegate-impl
+record-gate --gate impl --from-delegation
+record-gate --gate impl --basis request --request "<与提案原始请求相同的脱敏依据>"
+record-gate --gate impl --approved-by <人> --expected-revision <已展示修订>
+```
+
+仅确认范围用上方不带委托参数的 spec 命令。Quick/Debug-Low 先写原始请求、车道/风险、覆盖和规格不适用。换发委托前按 Plan 的 `readiness-review.md` 写审查正文及修订绑定。实际指令覆盖、已批条件和范围一致性须再次人工核对。Execute 每次实施前运行 `validate_delivery_change.mjs <change> --preflight`，并对照当前工件和实际工作区。快照不一致不得直接使用。
+
+续接在途 change 时先读 `proposal.md`、已落盘的 `handoff.json` 和当前修订。已有匹配的实施批准通过当前条件复核后复用。重新记录规格批准会重置原实施行；恢复时先核实原记录并保留脱敏依据，切勿重复写入有效闸门。`close-out` 默认从本 change 的有效 `handoff.json` 继承上一份交接 ID。旧提案只有文字记录时，核对 change 路径、批准阶段、批准人、时间、修订、约束和已接受警告。运行 `record-gate --change-dir <change> --init` 创建空块；原批准可证明覆盖相同当前修订时，用上述命令加 `--approved-at <原 RFC3339 时间>` 恢复，保留原警告与约束。旧算法或原生修订无法与当前已批准工件核对时，展示差异并重新取得相应批准。空块本身只表示待批准。若恢复的是已标 `verified` 的快照，验证时间不得早于当前实施批准的记录时间，旧记录无记录时间时用可核实的批准时间，版本或时间不明重新验证。先用当前 `verification.md` 及适用的视觉报告重新运行收口校验，再移交归档；任务勾选和验证报告的更新不会改变范围修订。
 
 ## 5. 展示能力探测
 
@@ -141,7 +150,7 @@ Standard / High 的 Frame 写 `spec`，Plan 写 `impl`；Quick / Debug-Low 的�
 | Explore | `direction_alignment`、`chosen_direction`、`non_goals`、`code_anchors`、`risk_signal`、`quality_signals`、`unknowns` |
 | Frame | `route`、`risk`、`confirmed_artifacts`、`forbidden_scope`、`open_questions`、`quality_profiles`、`external_artifacts` |
 | Plan | `plan_tasks`、`plan_decisions`、`traceability`、`readiness_result`、`validation_plan`、`quality_profiles`、`visual_validation_plan`、`risk_gates`、`parallel_ownership` |
-| Execute | `overall_status`、`task_status`、`current_failures_or_blocks`、`artifact_backflow`、`alignment_backflow`、`fresh_verification_evidence`、`visual_evidence`、`spec_coherence`、`code_review`、`archive`、`asset_writeback` |
+| Execute | `overall_status`、`task_status`、`current_failures_or_blocks`、`artifact_backflow`、`alignment_backflow`、`fresh_verification_evidence`、`visual_evidence`、`implementation_gate`、`spec_coherence`、`code_review`、`archive`、`asset_writeback` |
 
 `quality_signals` 只是 Explore 侧线索；Frame 的 `quality_profiles` 是需求权威，Plan/Execute
 必须逐阶段消费。Visual required 时 Execute 的 `visual_evidence.g9` 不得为
@@ -180,7 +189,7 @@ Execute 带 `alignment_backflow` 回流到 frame/plan 时，再入阶段在继�
 
 把最终 JSON 通过 stdin 或文件传给 `../scripts/validate_handoff.mjs`；退出码非 0 时不得交接。校验通过后按第 4 节落盘。
 
-脚本默认按**硬前提 profile** 校验（`--profile hard`）：`evidence_mode` 必须为 `full`；硬前提非标称（`memory`/`openspec`）时不得携带 `next_skill`/`next_action`（只能报告故障 + `stop_condition`）。`superpowers` 软依赖缺失不阻断转换。校验 1.2 之前的历史 handoff 时用 `--profile legacy`。
+默认 `--profile hard` 按第 3 节核验正式转换，`evidence_mode` 必须为 `full`。历史 1.2 之前的快照用 `--profile legacy` 核对。
 
 **骨架生成：** 不要手写整个 JSON。`../scripts/delivery_scaffold.mjs new-handoff <stage> --change-dir <change> [--previous <id>]` 生成已通过校验的非转换骨架（标称快照、时间戳、`artifact_revision`、阶段载荷骨架），Agent 只填业务字段与闸门后再校验。
 

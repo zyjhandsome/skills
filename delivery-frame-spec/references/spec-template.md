@@ -1,6 +1,6 @@
 # 增量规格模板（OpenSpec delta spec）
 
-写入 `openspec/changes/<id>/specs/<capability-path>/spec.md`。机器骨架保持英文原样，业务描述用中文。范围和决策写在 `proposal.md`，验收矩阵写在 `design.md`：非 delta 小节不会被归档带进主规格，`openspec validate` 会告警。
+按 OpenSpec 2.2.0 的 `openspec instructions specs --change <id> --json` 核实 `planningHome.root` 与 changeDir。新能力保留完整 kebab-case 目录层级。通常写入 `openspec/changes/<id>/specs/<capability-path>/spec.md`。机器骨架保持英文原样，业务描述用中文。范围和决策写在 `proposal.md`，验收矩阵写在 `design.md`：非 delta 小节不会被归档带进主规格，`openspec validate` 会告警。
 
 ```markdown
 ## Purpose
@@ -24,19 +24,23 @@
 ## MODIFIED Requirements
 
 ### Requirement: <与主规格完全一致的名称>
-<先从 openspec/specs/<capability-path>/spec.md 复制整块 Requirement（含全部 Scenario），再在副本上改>
+<先从 <planningHome.root>/specs/<capability-path>/spec.md 复制整块 Requirement（含全部 Scenario），再在副本上改>
 
 ## REMOVED Requirements
 
 ### Requirement: <名称>
 **Reason**: <为什么移除>
 **Migration**: <调用方怎么办>
+
+## RENAMED Requirements
+- FROM: `### Requirement: <旧名称>`
+- TO: `### Requirement: <新名称>`
 ```
 
 规则：
 
-- 每条 Requirement 的首句含英文 `MUST` 或 `SHALL`，正文不超过 500 个字符；例子和边界放进 Scenario。
-- 每条 Requirement 至少一个 `#### Scenario:`（必须是四个 `#`）；每个 Scenario 至少有 `**WHEN**`（或 `**GIVEN**`）和 `**THEN**`。
+- ADDED / MODIFIED 的每条 Requirement 的首句含英文 `MUST` 或 `SHALL`，正文不超过 500 个字符；例子和边界放进 Scenario。
+- ADDED / MODIFIED 的每条 Requirement 至少一个 `#### Scenario:`（必须是四个 `#`）；每个 Scenario 至少有 `**WHEN**`（或 `**GIVEN**`）和 `**THEN**`。
 - `MODIFIED` 是整块替换：漏带主规格里仍存在的 Scenario，`openspec validate` 报 ERROR。
 - 不用的 delta 小节整节删掉，不留空标题。
 - 任务的「对应需求/场景」原样抄 Requirement 名称，校验脚本按字面核对追溯。

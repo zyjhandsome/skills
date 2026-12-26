@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import process from "node:process";
+import { checkImplementation } from "./authorization.mjs";
 import { hashChange, normalizeRevision } from "./hash_change_artifacts.mjs";
 import { parseGateRecord, stripGateRecord } from "./gate_record.mjs";
 
@@ -23,7 +24,7 @@ import { parseGateRecord, stripGateRecord } from "./gate_record.mjs";
 // so additive minor bumps do not require editing this validator. CURRENT_FAMILY_VERSION is
 // the version the templates currently emit; it is informational only.
 export const SUPPORTED_FAMILY_MAJOR = 1;
-export const CURRENT_FAMILY_VERSION = "delivery-family/1.6";
+export const CURRENT_FAMILY_VERSION = "delivery-family/1.7";
 const SCHEMA_VERSION = "delivery-handoff/v1";
 const SHA256 = /^sha256:[0-9a-f]{64}$/i;
 const STAGES = new Set([
@@ -53,10 +54,10 @@ const TOP_LEVEL = new Set([
   "stage_payload",
   "presentation",
 ]);
-// Optional additive keys (delivery-family/1.3+): accepted when present, never required.
+// Optional additive keys (additive v1 schema): accepted when present, never required.
 const OPTIONAL_TOP_LEVEL = new Set(["previous_handoff_id"]);
-// Hard-prerequisite profile (delivery-family/1.6 default): only OpenSpec + Codebase Memory MCP
-// must be nominal to carry a stage transition. Superpowers is soft (loaded|missing|inline|
+// Formal transitions require OpenSpec and full evidence (Memory or an evidenced equivalent).
+// Superpowers is soft (loaded|missing|inline|
 // partial(...)) and never alone blocks transition. Degraded evidence does not exist.
 // Use --profile legacy to validate pre-1.2 handoffs.
 const NOMINAL_SNAPSHOT = { memory: "ok", openspec: "initialized" };
@@ -332,8 +333,12 @@ export function validate(data, profile = "hard", options = {}) {
       errors.push("hard profile: evidence_mode must be full (no degraded evidence mode)");
     }
     const hasTransition = nextSkill !== null || nextAction !== null;
+    const equivalent = bindings.memory?.equivalent;
+    const supported = equivalent?.verified === true && namedPerson(equivalent.source) &&
+      namedPerson(equivalent.permission) && Array.isArray(equivalent.evidence) &&
+      equivalent.evidence.length > 0 && equivalent.evidence.every(namedPerson);
     const nonNominal = Object.entries(NOMINAL_SNAPSHOT)
-      .filter(([key, nominal]) => snapshot[key] !== nominal)
+      .filter(([key, nominal]) => snapshot[key] !== nominal && !(key === "memory" && supported))
       .map(([key]) => `${key}=${reprish(snapshot[key])}`)
       .sort();
     if (hasTransition && nonNominal.length) {
@@ -352,6 +357,35 @@ export function validate(data, profile = "hard", options = {}) {
   const payload = requireObject(root.stage_payload, "stage_payload", errors);
   if (stage in STAGE_PAYLOAD_KEYS) {
     requireKeys(payload, STAGE_PAYLOAD_KEYS[/** @type {keyof typeof STAGE_PAYLOAD_KEYS} */ (stage)], "stage_payload", errors);
+  }
+
+  // The closing review gate can be live even when implementation was delegated.
+  for (const approval of [gate, payload.implementation_gate]) {
+    if (!approval || !("approval_mode" in Object(approval))) continue;
+    const mode = approval.approval_mode;
+    if (!["live","harness","request","delegated"].includes(mode)) errors.push("invalid approval_mode");
+    if (mode !== "request" && mode !== "delegated") continue;
+    const risk = mode === "request" ? "low" : "medium";
+    if (payload.risk !== risk || (payload.route && !(risk === "low" ? ["Quick","Debug-Low"] :
+        ["Standard","Debug-Medium"]).includes(payload.route))) errors.push("approval_mode conflicts with route or risk");
+    if (mode === "delegated" && (approval === gate ? gate.status !== "pass" || warnings.length :
+        !isRfc3339(approval.recorded_at))) errors.push("delegated approval requires a recorded pass without warnings");
+    if (!namedPerson(approval.approved_by) || !isRfc3339(approval.approved_at) ||
+        !normalizeRevision(approval.binds_to_revision) || !revisionsMatch(approval.binds_to_revision,revision.artifact_revision))
+      errors.push("approval_mode requires current approval evidence");
+    if (options.changeDir) {
+      try {
+        const current = checkImplementation(options.changeDir);
+        if (current.basis !== mode || current.approvedBy !== approval.approved_by ||
+            current.approvedAt !== approval.approved_at || !revisionsMatch(current.revision, approval.binds_to_revision) ||
+            (approval !== gate && current.recordedAt !== approval.recorded_at)) errors.push("approval_mode differs from implementation record");
+      } catch { errors.push("missing or invalid current implementation authority"); }
+    }
+    if (mode === "delegated" && stage === "delivery-plan-tasks") {
+      const checked = payload.readiness_result;
+      if (checked?.status !== "pass" || !Array.isArray(checked.warnings) || checked.warnings.length ||
+          !revisionsMatch(checked.binds_to_revision,revision.artifact_revision)) errors.push("delegated readiness is stale or unresolved");
+    }
   }
 
   const presentation = requireObject(root.presentation, "presentation", errors);

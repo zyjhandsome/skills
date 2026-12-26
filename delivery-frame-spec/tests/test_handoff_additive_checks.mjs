@@ -227,3 +227,12 @@ const needsChoiceTransition = clone("neg-explore-needs-choice-transition.json");
 assert.deepEqual(validate(needsChoiceTransition, "hard"), ["needs_choice Explore state cannot transition"]);
 
 console.log("PASS: additive handoff checks enforce blockers, risk-bound review, visual, gate links, and explore exits");
+
+const alternative = clone("neg-hard-nonnominal-transition.json");
+alternative.capability_bindings.memory.equivalent = {
+  source: "local source inspection", permission: "project allows direct inspection",
+  verified: true, evidence: ["src/export.py::export_notes", "tests/test_export.py"],
+};
+assert.deepEqual(validate(alternative,"hard"),[]);
+alternative.capability_bindings.memory.equivalent.evidence=[];
+assert.ok(validate(alternative,"hard").some(e => e.includes("non-nominal")));
